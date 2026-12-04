@@ -52,6 +52,28 @@ FastAPI обслуживает API и Telegram webhook в одном Uvicorn-п�
 отдельный Background Worker и запуск `python -m backend.bot` не нужны.
 Для ручного создания используйте корневой Dockerfile и выберите Free.
 Docker включает Chromium, необходимый для запасного способа импорта товаров.
+Build context — корень репозитория (`dockerContext: .`), Dockerfile — `./Dockerfile`.
+При ручном создании сервиса оставьте Root Directory пустым (корень), Docker Context
+`.` и Dockerfile Path `./Dockerfile`; команды COPY используют пути `backend/...`.
+
+Образ использует Python 3.13 на Debian Bookworm. До запуска Playwright устанавливаются
+`libatomic1` и CA certificates: встроенный Node драйвера иначе может упасть с
+`error while loading shared libraries: libatomic.so.1`. Флаг `--with-deps` сам
+не исправляет это, поскольку для его обработки уже должен запуститься Node.
+Python-пакеты устанавливаются только из бинарных wheel; `psycopg[binary]` не
+требует `gcc`/`libpq-dev`. Этапы pip, проверки Playwright и установки Chromium
+разделены, чтобы конкретная ошибка была видна в Build Logs.
+Сборка также проверяет импорт бэкенда/бинарного PostgreSQL-драйвера и запускает
+Chromium на локальном HTML без обращений к магазинам и подключения к БД.
+
+Локальная проверка при наличии Docker:
+
+```powershell
+docker build --progress=plain -t gnome-alone-api .
+```
+
+После отправки исправлений в Git запустите Render **Clear build cache & deploy**.
+Серверные ENV нужны при старте контейнера, не при сборке; `.env` в образ не попадает.
 
 ENV Web Service:
 
