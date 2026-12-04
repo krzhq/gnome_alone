@@ -149,6 +149,12 @@ Redeploy: Vite подставляет ENV при сборке. Каждый ра
 также нужно добавить в Render `CORS_ORIGINS`. Wildcard не включён автоматически.
 Для локальной разработки без этой переменной используется Vite proxy `/api`.
 
+В поле ENV вставляйте **сам URL**, без Markdown `[адрес](адрес)`, обратных кавычек
+или кавычек вокруг значения. Фронтенд распознаёт случайно скопированную Markdown-ссылку,
+но в Dashboard всё равно следует хранить чистый URL. Неверный формат адреса,
+сетевой сбой и HTTP-ошибка API показываются отдельно от отсутствия Telegram initData.
+После изменения ENV всегда нужна новая сборка Vercel.
+
 `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` сейчас не нужны: фронтенд ходит
 в FastAPI, а сервер связывает Telegram и Supabase Auth. `NEXT_PUBLIC_*` не
 используется, потому что проект на Vite. Любое значение `VITE_*` публично.
@@ -189,6 +195,7 @@ npm ci
 npm run build
 npm run test:sql
 npm run test:session
+npm run test:login
 .venv/Scripts/python -m pytest backend/tests -q
 ```
 

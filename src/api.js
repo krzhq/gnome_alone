@@ -1,5 +1,29 @@
 let token = '', storageKey = '', refreshToken = '', expires = 0, refreshing = null
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+function failure(message, code, status, path) {
+  const error = new Error(message)
+  Object.assign(error, { code, status, path })
+  return error
+}
+export function normalizeApiBase(value) {
+  let base = value.trim()
+  // Hosting dashboards sometimes receive a copied Markdown link instead of its URL.
+  const markdown = base.match(/^\[[^\]]+\]\((https?:\/\/[^\s)]+)\)$/)
+  if (markdown) base = markdown[1]
+  if (/^\/[^\s?#\[\]]*$/.test(base) && !base.startsWith('//')) return base.replace(/\/+$/, '')
+  try {
+    const url = new URL(base)
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || /[\s\[\]"'<>]/.test(base)) throw new Error()
+    return url.origin + url.pathname.replace(/\/+$/, '')
+  } catch {
+    throw failure('Неверный VITE_API_BASE_URL. Укажите обычный адрес API вида https://your-api.onrender.com/api и пересоберите фронтенд.', 'API_URL_INVALID')
+  }
+}
+export function authCaption(code) {
+  if (code === 'TELEGRAM_INIT_DATA_MISSING') return 'Откройте приложение через Telegram, чтобы войти в свой аккаунт.'
+  if (code === 'TELEGRAM_SDK_UNAVAILABLE') return 'Не удалось загрузить Telegram SDK. Проверьте соединение и повторите вход.'
+  return 'Не удалось войти в аккаунт. Причина ошибки указана ниже.'
+}
 const read = key => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
 export function clearLogin() {
@@ -18,21 +42,33 @@ async function refreshSession() {
 }
 export async function api(path, method = 'GET', data, retry = true) {
   if (retry && refreshToken && expires * 1000 < Date.now() + 30000) await refreshSession()
-  const response = await fetch(API_BASE + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: data === undefined ? undefined : JSON.stringify(data) })
+  const base = normalizeApiBase(API_BASE)
+  let response
+  try {
+    response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: data === undefined ? undefined : JSON.stringify(data) })
+  } catch {
+    throw failure('Не удалось связаться с API. Проверьте соединение. Для администратора: проверьте VITE_API_BASE_URL и CORS_ORIGINS.', 'API_NETWORK_ERROR', 0, path)
+  }
   if (response.status === 401 && retry && refreshToken) {
     await refreshSession()
     return api(path, method, data, false)
   }
-  const result = await response.json().catch(() => { throw new Error('Сервер недоступен. Попробуйте ещё раз через несколько секунд.') })
+  const result = await response.json().catch(() => {
+    throw failure(`API ${path}: HTTP ${response.status}, ответ не в формате JSON. Проверьте адрес API; Render также может запускаться после сна.`, 'API_RESPONSE_INVALID', response.status, path)
+  })
   if (!response.ok) {
-    const error = new Error(typeof result.detail === 'string' ? result.detail : 'Проверьте заполненные поля')
-    error.status = response.status
-    throw error
+    const detail = result.detail
+    const message = typeof detail === 'string' ? detail : detail?.message || (response.status >= 500 ? 'Ошибка сервера. Повторите попытку позже.' : 'Проверьте заполненные поля')
+    throw failure(`${message} (HTTP ${response.status}, ${path})`, detail?.code || 'API_ERROR', response.status, path)
   }
   return result
 }
 export async function login() {
   const init_data = window.Telegram?.WebApp?.initData || ''
+  if (!init_data && !import.meta.env.DEV) {
+    if (!window.Telegram?.WebApp) throw failure('Telegram SDK недоступен: telegram-web-app.js не загрузился.', 'TELEGRAM_SDK_UNAVAILABLE')
+    throw failure('Telegram не передал initData. Запустите Mini App кнопкой вашего бота, а не как обычную ссылку.', 'TELEGRAM_INIT_DATA_MISSING')
+  }
   const dev_id = new URLSearchParams(location.search).get('dev') || '1'
   // The untrusted Telegram ID is only a cache namespace. The server verifies identity.
   let id = window.Telegram?.WebApp?.initDataUnsafe?.user?.id

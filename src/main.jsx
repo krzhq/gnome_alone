@@ -12,4 +12,5 @@ import './refinements.css'
 import './characters.css'
 import './exchange-cycle.css'
 
+window.Telegram?.WebApp?.ready()
 createRoot(document.getElementById('root')).render(<App />)

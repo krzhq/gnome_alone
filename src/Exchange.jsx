@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, login, clearLogin } from './api'
 export default function Exchange({ tab, hero, art, toast, onUpdate, sleigh, onHome }) {
   const [booting, setBooting] = useState(true), [flow, setFlow] = useState('')
+  const [authCode, setAuthCode] = useState('')
   const [me, setMe] = useState(null), [groups, setGroups] = useState([]), [gid, setGid] = useState(null)
   const activeGroup = useRef(gid)
   activeGroup.current = gid
@@ -41,7 +42,7 @@ export default function Exchange({ tab, hero, art, toast, onUpdate, sleigh, onHo
           const joined = await api('/groups/join', 'POST', { code: invite })
           if (active) { setGid(joined.id); await refresh(joined.id); setFlow('') }
         }
-      } catch (e) { if (active) setError(e.message) }
+      } catch (e) { if (active) { setError(e.message); setAuthCode(e.code || '') } }
       finally { if (active) setBooting(false) }
     })()
     return () => { active = false }
@@ -64,7 +65,7 @@ export default function Exchange({ tab, hero, art, toast, onUpdate, sleigh, onHo
   const wish = (items, value = avoid) => mutate('/wishlist', 'PUT', { items, avoid: value })
   const date = value => new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const wishes = items => items.length ? items.map((i, k) => <WishProduct key={k} item={i} />) : <p className="sub">Пока пусто</p>
-  if (booting || !me || flow || (!groups.length && !gid)) return <Onboarding initialStep={flow || 'choice'} loading={booting} authenticated={Boolean(me)} authError={error} welcome={flow === 'welcome'} canClose={groups.length > 0} onClose={() => setFlow('')} onComplete={async id => { setGid(id); await refresh(id); setFlow(''); onHome?.() }} />
+  if (booting || !me || flow || (!groups.length && !gid)) return <Onboarding initialStep={flow || 'choice'} loading={booting} authenticated={Boolean(me)} authError={error} authCode={authCode} welcome={flow === 'welcome'} canClose={groups.length > 0} onClose={() => setFlow('')} onComplete={async id => { setGid(id); await refresh(id); setFlow(''); onHome?.() }} />
   return <div className="exchange">
     {error && <div role="alert" className="ban">{error}</div>}
     {!me ? <>{hero('Gnome Alone', 'Вход через Telegram', art)}<p className="sub">{busy ? 'Подключаемся…' : 'Откройте Mini App из вашего бота. Для локальной разработки включите DEV_AUTH в .env.'}</p><button className="btn" onClick={() => location.reload()}>Повторить</button></> : <>

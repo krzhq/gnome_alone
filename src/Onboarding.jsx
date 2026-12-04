@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Px, PixText } from './Px.jsx'
 import { GNOME, FAC2, GIFT } from './sprites.js'
-import { api } from './api.js'
+import { api, authCaption } from './api.js'
 import { CreationExclusions } from './DrawPanel.jsx'
 
-export default function Onboarding({ loading = false, authenticated = true, authError = '', welcome = false, initialStep = 'choice', canClose = false, onClose, onComplete }) {
+export default function Onboarding({ loading = false, authenticated = true, authError = '', authCode = '', welcome = false, initialStep = 'choice', canClose = false, onClose, onComplete }) {
   const [step, setStep] = useState(welcome ? 'welcome' : initialStep)
   const [draft, setDraft] = useState({ name: '', budget: 15000, drawDate: '', drawTime: '18:00', giftDate: '', giftTime: '18:00' })
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState(null)
@@ -57,7 +57,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
       <div className="flow-character"><div className="gnome-shadow" /><div className="gnome-sprite"><Px m={GNOME} s={8} /></div><span className="pixel-spark spark-one">✦</span><span className="pixel-spark spark-two">✧</span></div>
       {actual === 'exclusions' && <CreationExclusions gid={result} onDone={() => setStep('success')} />}
       {actual === 'loading' && <><PixText lines={['HO HO HO']} s={4} /><p className="flow-caption">THE FACTORY IS WAKING UP<span className="loading-dots">...</span></p><div className="pixel-loader"><i /></div></>}
-      {actual === 'auth' && <><h1>YOUR GNOME<br />IS WAITING</h1><p className="flow-caption">Откройте приложение через Telegram, чтобы войти в свой аккаунт.</p><p role="alert" className="flow-error">{authError}</p><button className="btn iv" onClick={() => location.reload()}>Повторить вход</button></>}
+      {actual === 'auth' && <><h1>YOUR GNOME<br />IS WAITING</h1><p className="flow-caption">{authCaption(authCode)}</p><p role="alert" className="flow-error">{authError}</p><button className="btn iv" onClick={() => location.reload()}>Повторить вход</button></>}
       {actual === 'welcome' && <><span className="flow-eyebrow">A LITTLE SECRET. A LOT OF MAGIC.</span><h1>WELCOME GNOME<br />TO GNOME ALONE!</h1><p className="flow-caption">Добро пожаловать на фабрику подарков.<br />Ваше новогоднее приключение начинается здесь.</p><button className="btn iv" onClick={() => next('choice')}>Начать приключение →</button></>}
       {actual === 'choice' && <><span className="flow-eyebrow">LET’S MAKE SOME MAGIC</span><h1>Соберём<br />своих гномов?</h1><p className="flow-caption">Создайте свою группу или присоединитесь к друзьям.</p><button className="btn iv" onClick={() => next('name')}>Создать группу →</button><button className="btn ol" onClick={() => next('join')}>Присоединиться по коду</button></>}
       {actual === 'budget-ok' && <><h1>GOT IT!</h1><p className="flow-caption">{Number(draft.budget).toLocaleString('ru-RU')} ₸ — гномы всё записали.</p><Px m={GIFT} s={5} /></>}

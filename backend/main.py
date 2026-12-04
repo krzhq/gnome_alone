@@ -377,6 +377,8 @@ class AuthIn(BaseModel):
 
 def telegram_identity(data: AuthIn):
     if data.init_data:
+        if not TOKEN:
+            raise HTTPException(503, {'code': 'BOT_TOKEN_MISSING', 'message': 'На сервере не настроен BOT_TOKEN для проверки Telegram.'})
         values = dict(parse_qsl(data.init_data, keep_blank_values=True))
         signature = values.pop('hash', '')
         secret = hmac.new(b'WebAppData', TOKEN.encode(), hashlib.sha256).digest()
@@ -384,18 +386,20 @@ def telegram_identity(data: AuthIn):
         expected = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
         try:
             age = time.time() - int(values.get('auth_date', 0))
-            if not TOKEN or not hmac.compare_digest(signature, expected) or not -30 <= age <= 3600:
-                raise ValueError()
+            if not hmac.compare_digest(signature, expected):
+                raise HTTPException(401, {'code': 'TELEGRAM_SIGNATURE_INVALID', 'message': 'Подпись Telegram не совпала. Проверьте, что BOT_TOKEN на Render относится к боту, из которого запущен Mini App.'})
+            if not -30 <= age <= 3600:
+                raise HTTPException(401, {'code': 'TELEGRAM_DATA_EXPIRED', 'message': 'Данные входа Telegram устарели. Полностью закройте Mini App и откройте его снова кнопкой бота.'})
             profile = json.loads(values['user'])
             tid, name, avatar = str(profile['id']), ' '.join(filter(None, [profile['first_name'], profile.get('last_name', '')])), profile.get('photo_url', '')
             username = profile.get('username', '')
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(401, 'Неверная или устаревшая подпись Telegram')
+            raise HTTPException(401, {'code': 'TELEGRAM_DATA_INVALID', 'message': 'Telegram передал некорректные данные входа. Закройте Mini App и откройте заново.'})
     elif os.getenv('DEV_AUTH') == 'true':
         tid, name, avatar = 'dev-' + data.dev_id, 'Участник ' + data.dev_id, ''
         username = ''
     else:
-        raise HTTPException(401, 'Войдите через Telegram')
+        raise HTTPException(401, {'code': 'TELEGRAM_INIT_DATA_MISSING', 'message': 'Telegram initData отсутствует. Откройте Mini App кнопкой бота.'})
     return tid, name, avatar, username
 
 

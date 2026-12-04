@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import os
 import time
+import logging
 
 import httpx
 from fastapi import HTTPException
@@ -12,6 +13,39 @@ def enabled():
     return os.getenv('AUTH_PROVIDER', 'telegram') == 'supabase'
 
 
+def upstream_error(response, *, admin, bearer, path):
+    # Return known diagnostic messages, never arbitrary upstream text/user data.
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    code = body.get('error_code') or body.get('code')
+    known = {
+        'email_provider_disabled': ('SUPABASE_EMAIL_DISABLED', 'В Supabase Auth отключён Email/password provider. Включите его для Telegram-входа.'),
+        'email_not_confirmed': ('SUPABASE_EMAIL_UNCONFIRMED', 'Supabase не подтвердил технический email аккаунта. Проверьте настройки серверного Auth.'),
+        'email_exists': ('SUPABASE_ACCOUNT_UNLINKED', 'Аккаунт Supabase уже существует, но профиль не связан. Проверьте backfill в supabase_init.sql.'),
+        'user_already_exists': ('SUPABASE_ACCOUNT_UNLINKED', 'Аккаунт Supabase уже существует, но профиль не связан. Проверьте backfill в supabase_init.sql.'),
+    }
+    if isinstance(code, str) and code in known:
+        error_code, message = known[code]
+        status = 503
+    elif response.status_code == 429:
+        error_code, message, status = 'SUPABASE_RATE_LIMIT', 'Supabase временно ограничил число попыток входа. Попробуйте позже.', 503
+    elif response.status_code >= 500:
+        error_code, message, status = 'SUPABASE_AUTH_UNAVAILABLE', 'Ошибка Supabase Auth. Проверьте Auth Logs; при создании пользователя — SQL и триггер handle_new_user().', 503
+    elif response.status_code in (401, 403) and not bearer:
+        error_code, message, status = 'SUPABASE_KEYS_INVALID', 'Supabase отклонил ключ API. Проверьте SUPABASE_URL и серверные anon/service_role ключи одного проекта.', 503
+    elif admin:
+        error_code, message, status = 'SUPABASE_ADMIN_ERROR', 'Supabase не выполнил серверную операцию с аккаунтом. Проверьте Auth Logs и service_role ключ.', 503
+    else:
+        error_code, message, status = 'SUPABASE_SESSION_INVALID', 'Supabase не подтвердил сессию аккаунта.', 401
+    stage = 'admin' if admin else 'refresh' if 'refresh_token' in path else 'session' if bearer else 'login'
+    logging.warning('Supabase Auth failed: stage=%s status=%s code=%s', stage, response.status_code, error_code)
+    return HTTPException(status, {'code': error_code, 'message': f'{message} (Supabase HTTP {response.status_code}, {stage})'})
+
+
 def request(method, path, *, admin=False, bearer=None, payload=None):
     url = os.environ['SUPABASE_URL'].rstrip('/')
     key = os.environ['SUPABASE_SERVICE_ROLE_KEY'] if admin else os.environ['SUPABASE_ANON_KEY']
@@ -19,13 +53,11 @@ def request(method, path, *, admin=False, bearer=None, payload=None):
     try:
         response = httpx.request(method, url + '/auth/v1/' + path, headers=headers, json=payload, timeout=15)
     except httpx.HTTPError:
-        raise HTTPException(503, 'Сервис авторизации временно недоступен') from None
+        raise HTTPException(503, {'code': 'SUPABASE_NETWORK_ERROR', 'message': 'Сервер не смог связаться с Supabase Auth. Проверьте SUPABASE_URL и доступность проекта.'}) from None
     if method == 'DELETE' and response.status_code == 404:
         return {}
     if not response.is_success:
-        # Never return upstream payloads: they may contain credentials or user data.
-        raise HTTPException(401 if response.status_code in (400, 401, 403) and not admin else 503,
-                            'Не удалось подтвердить сессию' if not admin else 'Ошибка настройки Supabase Auth')
+        raise upstream_error(response, admin=admin, bearer=bearer, path=path)
     return response.json() if response.content else {}
 
 
@@ -34,7 +66,7 @@ def sign_in(tid, name, avatar, username, auth_id=None):
         raise HTTPException(401, 'В production доступен только вход через Telegram')
     secret = os.environ['SUPABASE_TELEGRAM_SECRET']
     if len(secret) < 32:
-        raise RuntimeError('SUPABASE_TELEGRAM_SECRET must contain at least 32 characters')
+        raise HTTPException(503, {'code': 'SUPABASE_BRIDGE_SECRET_INVALID', 'message': 'SUPABASE_TELEGRAM_SECRET на сервере должен содержать минимум 32 символа.'})
     password = hmac.new(secret.encode(), ('telegram:' + tid).encode(), hashlib.sha256).hexdigest() + 'aA1!'
     email = 'tg-' + tid + '@telegram.gnome-alone.invalid'
     metadata = {'full_name': name, 'avatar_url': avatar, 'username': username}
