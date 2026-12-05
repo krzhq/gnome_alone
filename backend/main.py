@@ -183,6 +183,14 @@ class RemovedGroupMember(Base):
     __tablename__ = 'group_removed_members'
     group: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), primary_key=True)
     user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(12), default='removed', server_default='removed')
+
+
+class CorporateInvitation(Base):
+    __tablename__ = 'corporate_invitations'
+    group: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), primary_key=True)
+    username: Mapped[str] = mapped_column(String(32), primary_key=True)
+    created_at: Mapped[str] = mapped_column(ISODateTime(), default=lambda: datetime.now(timezone.utc).isoformat())
 
 
 class GiftFund(Base):
@@ -448,6 +456,9 @@ async def lifespan(app):
             with engine.begin() as connection:
                 connection.execute(text('ALTER TABLE users ADD COLUMN auth_user_id CHAR(32)'))
                 connection.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id_key ON users(auth_user_id)'))
+        if engine.dialect.name == 'sqlite' and 'reason' not in {c['name'] for c in inspect(engine).get_columns('group_removed_members')}:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE group_removed_members ADD COLUMN reason VARCHAR(12) NOT NULL DEFAULT 'removed'"))
     if bot.webhook_enabled():
         bot.webhook_config()  # Fail early on invalid configuration, before creating tasks.
     tasks = [asyncio.create_task(worker(), name='exchange-scheduler')]
@@ -598,6 +609,9 @@ def auth(data: AuthIn, s: Session = Depends(db)):
         s.add(p)
     p.username = username
     if data.init_data:
+        from backend.corporate import claim_invitations
+        claim_invitations(s, u, username)
+    if data.init_data:
         from backend.group_chat import enroll_launch
         asyncio.run(enroll_launch(s, u, data.init_data))
     if supabase_auth.enabled():
@@ -623,6 +637,8 @@ def resume(data: AuthIn, authorization: str = Header(default=''), u=Depends(curr
     if data.init_data:
         from backend.group_chat import enroll_launch
         asyncio.run(enroll_launch(s, u, data.init_data))
+        from backend.corporate import claim_invitations
+        claim_invitations(s, u, username)
     raw = authorization.removeprefix('Bearer ')
     if supabase_auth.enabled():
         u.name, u.avatar = name, avatar
@@ -797,7 +813,16 @@ class GroupManageIn(BaseModel):
 
 @app.delete('/api/groups/{gid}/members/{uid}')
 def remove_group_member(gid: int, uid: int, data: GroupManageIn, u=Depends(current), s=Depends(db)):
-    group, _ = member(s, gid, u.id, True)
+    return remove_membership(gid, uid, data, u, s)
+
+
+@app.post('/api/groups/{gid}/leave')
+def leave_group(gid: int, data: GroupManageIn, u=Depends(current), s=Depends(db)):
+    return remove_membership(gid, u.id, data, u, s, leaving=True)
+
+
+def remove_membership(gid, uid, data, u, s, leaving=False):
+    group, _ = member(s, gid, u.id, not leaving)
     check_round(s, gid, data.round)
     if not data.confirm:
         raise HTTPException(409, 'Подтвердите удаление участника.')
@@ -828,7 +853,7 @@ def remove_group_member(gid: int, uid: int, data: GroupManageIn, u=Depends(curre
     s.execute(delete(Exclusion).where(Exclusion.group == gid, or_(Exclusion.a == uid, Exclusion.b == uid)))
     s.execute(delete(GameScore).where(GameScore.group == gid, GameScore.user == uid))
     if not s.get(RemovedGroupMember, (gid, uid)):
-        s.add(RemovedGroupMember(group=gid, user=uid))
+        s.add(RemovedGroupMember(group=gid, user=uid, reason='left' if leaving else 'removed'))
     s.delete(target)
     s.commit()
     return {'ok': True, 'draw_reset': reset}
@@ -862,12 +887,15 @@ def join(data: JoinIn, u=Depends(current), s=Depends(db)):
     g = s.scalar(select(Group).where(Group.code == data.code.strip().upper()).with_for_update())
     if not g:
         raise HTTPException(404, 'Код не найден')
-    if s.get(RemovedGroupMember, (g.id, u.id)):
+    removed = s.get(RemovedGroupMember, (g.id, u.id))
+    if removed and removed.reason != 'left':
         raise HTTPException(403, 'Организатор исключил вас из этого обмена.')
     if s.scalar(select(Member).where(Member.group == g.id, Member.user == u.id)):
         return {'id': g.id}
     if g.drawn:
         raise HTTPException(409, 'Жеребьёвка уже прошла')
+    if removed:
+        s.delete(removed)
     s.add(Member(group=g.id, user=u.id))
     from backend.funds import invite_new_member
     invite_new_member(s, g.id, u.id)
@@ -1311,5 +1339,7 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from backend.funds import router as funds_router
 app.include_router(funds_router)
+from backend.corporate import router as corporate_router
+app.include_router(corporate_router)
 if Path('dist').is_dir():
     app.mount('/', StaticFiles(directory='dist', html=True), name='frontend')

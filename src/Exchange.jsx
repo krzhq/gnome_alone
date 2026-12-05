@@ -8,6 +8,7 @@ import GroupSwitcher from './GroupSwitcher.jsx'
 import GroupMembers from './GroupMembers.jsx'
 import GiftFunds from './GiftFunds.jsx'
 import ProfileAddress from './ProfileAddress.jsx'
+import CorporateMode, { LeaveGroup } from './CorporateMode.jsx'
 import Onboarding from './Onboarding.jsx'
 import { Px } from './Px.jsx'
 import { GIFT } from './sprites.js'
@@ -16,6 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, login, clearLogin } from './api'
 export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero, art, toast, onUpdate, sleigh, onHome, reduceMotion, onReduceMotionChange }) {
   const [booting, setBooting] = useState(true), [flow, setFlow] = useState('')
+  const [corporateOpen, setCorporateOpen] = useState(false), [leaving, setLeaving] = useState(false)
   const [authCode, setAuthCode] = useState('')
   const [me, setMe] = useState(null), [groups, setGroups] = useState([]), [gid, setGid] = useState(null)
   const gameFrame = useRef(null)
@@ -49,12 +51,12 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     setBusy(true); setError('')
     try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  async function deletedGroup(id) {
+  async function deletedGroup(id, left = false) {
     const remaining = groups.filter(item => item.id !== id)
     activeGroup.current = remaining[0]?.id || null
     setG(null); setGroups(remaining); setGid(remaining[0]?.id || null)
     setFlow(remaining.length ? '' : 'choice'); onHome?.()
-    toast('Группа удалена')
+    toast(left ? 'Вы покинули группу' : 'Группа удалена')
     try {
       const list = await api('/groups')
       setGroups(list); setGid(list[0]?.id || null); setFlow(list.length ? '' : 'choice')
@@ -86,11 +88,11 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     setG(current => current?.id === gid ? current : null)
   }, [gid])
   useEffect(() => {
-    if (!gid || chatSetupPending || flow || gameOpen) return
+    if (!gid || chatSetupPending || flow || gameOpen || corporateOpen || leaving) return
     refresh(gid).catch(e => setError(e.message))
     const timer = setInterval(() => { if (tab !== 3 && !gameOpen && !document.hidden && !document.querySelector('dialog[open],.fund-wizard')) refresh(gid).catch(e => setError(e.message)) }, 15000)
     return () => clearInterval(timer)
-  }, [gid, tab, gameOpen, chatSetupPending, flow])
+  }, [gid, tab, gameOpen, chatSetupPending, flow, corporateOpen, leaving])
   useEffect(() => { if (g) setAvoid(g.avoid) }, [g?.id, g?.avoid])
   useEffect(() => {
     setMessages([])
@@ -137,6 +139,8 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
   if (booting || !me || flow || (!groups.length && !gid)) return <Onboarding initialStep={flow || 'choice'} loading={booting} authenticated={Boolean(me)} authError={error} authCode={authCode} welcome={flow === 'welcome'} canClose={groups.length > 0} onClose={() => setFlow('')} onComplete={async id => { setGid(id); await refresh(id); setFlow(''); onHome?.() }} />
   if (chatSetupPending) return <Onboarding key={`chat-setup-${g.id}`} setupGroup={g} onComplete={completedChatSetup} />
   return <div className="exchange">
+    {g && corporateOpen && <CorporateMode group={g} onClose={() => { setCorporateOpen(false); refresh().catch(e => setError(e.message)) }} onDone={() => { setCorporateOpen(false); refresh().catch(e => setError(e.message)) }} />}
+    {g && leaving && <LeaveGroup group={g} onClose={() => setLeaving(false)} onLeft={async id => { setLeaving(false); await deletedGroup(id, true) }} />}
     {error && <div role="alert" className="ban">{error}</div>}
     {!me ? <>{hero('Gnome Alone', 'Вход через Telegram', art)}<p className="sub">{busy ? 'Подключаемся…' : 'Откройте Mini App из вашего бота. Для локальной разработки включите DEV_AUTH в .env.'}</p><button className="btn" onClick={() => location.reload()}>Повторить</button></> : <>
     {groups.length > 0 && <GroupSwitcher groups={groups} selected={gid} onSelect={setGid} onOpen={setFlow} />}
@@ -162,7 +166,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
 
     {g && tab === 2 && <>{hero(g.recipient?.name || 'Твой получатель', g.drawn ? 'Сохрани это в секрете' : 'Появится после жеребьёвки', g.recipient ? <Character value={g.recipient.character} size={64} /> : art)}{g.recipient && <><GiftComposer key={g.id + ':' + g.round} group={g} onSent={refresh} /><div className="ban">Вручение: {date(g.gift_at)}</div><h2>Вишлист</h2><div className="card">{wishes(g.recipient.wishlist)}<div className="item"><b>Не дарить</b><p>{g.recipient.avoid || 'Не указано'}</p></div></div><GiftSuggestions groupId={g.id} budget={g.budget} /><button className="btn" disabled={busy || g.revealed} onClick={() => mutate('/status/bought', 'PUT', { value: !g.recipient.bought })}>{g.recipient.bought ? '✓ Подарок куплен — отменить' : 'Отметить: подарок куплен'}</button><h2>Мой подарок</h2><div className="ban">{g.received ? 'DELIVERED TO THE FACTORY' : g.revealed ? 'Завершите историю вручения, чтобы получить подарок' : 'Получение откроется после анонса подарков'}</div></>}</>}
     {g && tab === 3 && <section className="chat-screen">{hero('Чат', 'Имя Санты скрыто', art)}{g.drawn ? <><div className="sw">{[['santa', 'Мой Санта'], ['gift', 'Мой получатель']].map(([m, label]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{label}</button>)}</div><div className="msgs" aria-live="polite">{messages.map(m => <div key={m.id} className={'m ' + m.w}><small>{m.w === 'me' ? 'Ты' : mode === 'santa' ? 'Твой Санта' : 'Получатель'}</small>{m.t}</div>)}</div><form className="chat-compose" onSubmit={e => { e.preventDefault(); run(async () => { const sentText = text.trim(); if (!sentText) return; await api(`/groups/${gid}/chat/${mode}`, 'POST', { text: sentText, round: g.round }); setText(''); const sentBox = document.querySelector('.chat-compose textarea'); if (sentBox) sentBox.style.height = ''; setMessages(await api(`/groups/${gid}/chat/${mode}`)) }) }}><textarea required maxLength={4000} rows={1} placeholder="Сообщение" value={text} onChange={e => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px' }} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form.requestSubmit() } }} /><button className="btn" disabled={busy || !text.trim()}>Отправить</button></form></> : <div className="card">Чат откроется после жеребьёвки</div>}</section>}
-    {tab === 4 && <>{hero(me.name, me.username ? '@' + me.username : me.telegram_linked ? 'Telegram' : 'Local preview', <button className="character-edit" aria-label="Edit character" onClick={() => setEditingCharacter(true)}><Character value={me.character} size={76} /><span aria-hidden="true">&#9998;</span></button>)}<ProfileAddress key={me.id} /><h2>Настройки</h2><div className="card"><div className="tog">Уведомления: жеребьёвка<button aria-label="Уведомления: жеребьёвка" className={me.settings.d ? 'on' : ''} onClick={() => run(async () => { const settings = { ...me.settings, d: !me.settings.d }; await api('/me/settings', 'PUT', settings); setMe({ ...me, settings }) })} /></div>{[['m', 'Новое сообщение'], ['r', 'Дата вручения']].map(([key, label]) => <div className="tog" key={key}>{label}<button aria-label={label} className={me.settings[key] ? 'on' : ''} onClick={() => run(async () => { const settings = { ...me.settings, [key]: !me.settings[key] }; await api('/me/settings', 'PUT', settings); setMe({ ...me, settings }) })} /></div>)}<div className="tog">Убрать анимацию<button aria-label="Убрать анимацию" aria-pressed={reduceMotion} className={reduceMotion ? 'on' : ''} onClick={() => onReduceMotionChange(!reduceMotion)} /></div><p className="sub">Отключает движение на сайте, чтобы он работал плавнее.</p></div>{g?.owner && <DrawPanel group={g} onRefresh={refresh} onlyRedraw />}<button className="btn ol" onClick={() => setDeleting(!deleting)}>Удалить аккаунт</button>{deleting && <div className="card"><p>Удалить профиль, вишлист и ваши сообщения?</p><button className="btn" disabled={busy} onClick={() => run(async () => { await api('/me', 'DELETE'); clearLogin(); setMe(null); setG(null); setGroups([]); setError('Аккаунт удалён') })}>Подтвердить удаление</button></div>}</>}
+    {tab === 4 && <>{hero(me.name, me.username ? '@' + me.username : me.telegram_linked ? 'Telegram' : 'Local preview', <button className="character-edit" aria-label="Edit character" onClick={() => setEditingCharacter(true)}><Character value={me.character} size={76} /><span aria-hidden="true">&#9998;</span></button>)}<ProfileAddress key={me.id} />{g && <div className="corporate-profile-actions">{g.owner && !g.drawn && <button className="btn ol" onClick={() => setCorporateOpen(true)}>Импорт участников CSV / Excel</button>}{!g.owner && <button className="btn ol" onClick={() => setLeaving(true)}>Покинуть группу</button>}</div>}<h2>Настройки</h2><div className="card"><div className="tog">Уведомления: жеребьёвка<button aria-label="Уведомления: жеребьёвка" className={me.settings.d ? 'on' : ''} onClick={() => run(async () => { const settings = { ...me.settings, d: !me.settings.d }; await api('/me/settings', 'PUT', settings); setMe({ ...me, settings }) })} /></div>{[['m', 'Новое сообщение'], ['r', 'Дата вручения']].map(([key, label]) => <div className="tog" key={key}>{label}<button aria-label={label} className={me.settings[key] ? 'on' : ''} onClick={() => run(async () => { const settings = { ...me.settings, [key]: !me.settings[key] }; await api('/me/settings', 'PUT', settings); setMe({ ...me, settings }) })} /></div>)}<div className="tog">Убрать анимацию<button aria-label="Убрать анимацию" aria-pressed={reduceMotion} className={reduceMotion ? 'on' : ''} onClick={() => onReduceMotionChange(!reduceMotion)} /></div><p className="sub">Отключает движение на сайте, чтобы он работал плавнее.</p></div>{g?.owner && <DrawPanel group={g} onRefresh={refresh} onlyRedraw />}<button className="btn ol" onClick={() => setDeleting(!deleting)}>Удалить аккаунт</button>{deleting && <div className="card"><p>Удалить профиль, вишлист и ваши сообщения?</p><button className="btn" disabled={busy} onClick={() => run(async () => { await api('/me', 'DELETE'); clearLogin(); setMe(null); setG(null); setGroups([]); setError('Аккаунт удалён') })}>Подтвердить удаление</button></div>}</>}
     </>}
     {g && (tab === 0 || tab === 2) && <GiftExperience key={g.id + ':' + g.round} group={g} onOpened={refresh} />}
     {editingCharacter && <CharacterEditor value={me.character} onClose={() => setEditingCharacter(false)} onSave={async value => { const saved = await api('/me/character', 'PUT', value); setMe({ ...me, character: saved }); await refresh() }} />}

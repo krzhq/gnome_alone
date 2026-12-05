@@ -75,6 +75,12 @@ try {
   await db.exec(`insert into public.delivery_addresses("user",address) values(2,'Private recipient address, house 10')`)
   await db.exec(addressMigration)
   assert.equal((await db.query('select * from public.delivery_addresses')).rows.length, 1, 'address migration preserves saved addresses')
+  const corporate = await readFile(new URL('../supabase_corporate_leave_migration.sql', import.meta.url), 'utf8')
+  await db.exec(corporate)
+  await db.exec(`insert into public.corporate_invitations("group",username) values(1,'gnome_friend')`)
+  await db.exec(corporate)
+  assert.equal((await db.query('select * from public.corporate_invitations')).rows.length, 1)
+  assert.equal((await db.query('select reason from public.group_removed_members')).rows[0].reason, 'removed')
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${first}';`)
   for (const table of ['profiles', 'users', 'members']) {
     const rows = await db.query(`select * from public.${table}`)
@@ -82,7 +88,7 @@ try {
   }
   await db.exec(`update public.profiles set full_name='Mine' where id='${first}'`)
   await assert.rejects(db.exec(`update public.profiles set telegram_id='200'`), /permission denied/)
-  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates', 'group_removed_members', 'gift_funds', 'gift_fund_members', 'delivery_addresses']) {
+  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates', 'group_removed_members', 'gift_funds', 'gift_fund_members', 'delivery_addresses', 'corporate_invitations']) {
     await assert.rejects(db.exec(`select * from public.${table}`), /permission denied/)
   }
   await db.exec(`reset role; set role anon`)

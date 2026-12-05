@@ -135,7 +135,7 @@ def delete_exchange(s, gid):
     pairs = select(m.Pair.id).where(m.Pair.group == gid)
     s.execute(delete(m.Message).where(m.Message.pair.in_(pairs)))
     s.execute(delete(m.Delivery).where(m.Delivery.pair.in_(pairs)))
-    for model in (m.Pair, m.Exclusion, m.Member, m.RemovedGroupMember, m.DrawState, m.DrawRuntime, m.DrawArchive, m.GameScore, m.TelegramGroupLink):
+    for model in (m.Pair, m.Exclusion, m.Member, m.RemovedGroupMember, m.CorporateInvitation, m.DrawState, m.DrawRuntime, m.DrawArchive, m.GameScore, m.TelegramGroupLink):
         s.execute(delete(model).where(model.group == gid))
     s.execute(delete(m.Group).where(m.Group.id == gid))
 

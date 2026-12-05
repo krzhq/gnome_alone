@@ -1,0 +1,31 @@
+.corporate-surface { position:fixed; inset:0; margin:auto; z-index:1000; width:min(100vw,calc(100svh*9/16)); height:min(100svh,calc(100vw*16/9)); overflow:auto; overscroll-behavior:contain; background:radial-gradient(ellipse at 50% 34%,#214e35 0,transparent 65%),#0e2a1e; outline:none; }
+.corporate-surface .flow-stage { width:min(100%,540px); margin:auto; }
+.corporate-import { min-width:0; width:100%; animation:crew-enter .36s cubic-bezier(.2,.8,.2,1) both; }
+.corporate-import h1 { white-space:pre-line; }
+.corporate-choice { display:flex; align-items:center; justify-content:center; gap:9px; }
+.corporate-choice svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.5; }
+.flow-corporate-import .flow-character { display:none; }
+.corporate-profile-actions { margin:16px 0; }
+.corporate-file { position:relative; display:flex; align-items:center; justify-content:center; gap:12px; padding:22px 15px; cursor:pointer; overflow:hidden; }
+.corporate-file:focus-within { outline:2px solid #eed9ab; outline-offset:3px; }
+.corporate-file svg { width:24px; height:24px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.5; }
+.corporate-file span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.corporate-file input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.corporate-results { max-height:32dvh; overflow:auto; scrollbar-width:none; padding:0 14px; text-align:left; }
+.corporate-results::-webkit-scrollbar { display:none; }
+.corporate-person { display:flex; gap:12px; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #ffffff12; }
+.corporate-person:last-child { border:0; }
+.corporate-person>span { min-width:0; }
+.corporate-person b { display:block; overflow-wrap:anywhere; font-size:13px; }
+.corporate-person small { font-size:10px; opacity:.7; }
+.corporate-person .import-status { max-width:45%; text-align:right; }
+.corporate-person .status-queued,.corporate-person .status-member { color:#a6e9c0; opacity:1; }
+.corporate-person .status-share_link,.corporate-person .status-excluded { color:#ebc988; opacity:1; }
+.corporate-surface .flow-stage>.px { margin:0 auto 24px; }
+.corporate-surface .member-reset-warning { text-align:left; }
+@keyframes crew-enter { from { opacity:0; transform:translateY(14px) scale(.985) } to { opacity:1; transform:none } }
+@media(prefers-reduced-motion:reduce) { .corporate-import { animation:none; } }
+.reduce-motion .corporate-import { animation:none; }
+body:has(.app.reduce-motion) .corporate-surface *,body:has(.app.reduce-motion) .corporate-surface *::before,body:has(.app.reduce-motion) .corporate-surface *::after { animation:none!important; transition:none!important; }
+@media(min-width:560px) { .corporate-surface { border-radius:16px; } }
+@media(max-width:559px),(hover:none) and (pointer:coarse) and (max-height:650px) { .corporate-surface { width:100%; height:100svh; border-radius:0; } }

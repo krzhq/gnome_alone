@@ -3,6 +3,7 @@ import { Px, PixText } from './Px.jsx'
 import { GNOME, FAC2, GIFT } from './sprites.js'
 import { api, authCaption } from './api.js'
 import { CreationExclusions } from './DrawPanel.jsx'
+import { CorporateImport } from './CorporateMode.jsx'
 
 function initialDraft(group) {
   const localParts = value => {
@@ -18,6 +19,7 @@ function initialDraft(group) {
 export default function Onboarding({ loading = false, authenticated = true, authError = '', authCode = '', welcome = false, initialStep = 'choice', setupGroup = null, canClose = false, onClose, onComplete }) {
   const [step, setStep] = useState(setupGroup ? 'chat-intro' : welcome ? 'welcome' : initialStep)
   const [draft, setDraft] = useState(() => initialDraft(setupGroup))
+  const [corporate, setCorporate] = useState(false)
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState(null)
   const actual = loading ? 'loading' : !authenticated ? 'auth' : step
   const complete = useRef(onComplete)
@@ -34,7 +36,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
     return () => clearTimeout(timer)
   }, [step, result])
   const update = (key, value) => setDraft(d => ({ ...d, [key]: value }))
-  const next = value => { setError(''); setStep(value) }
+  const next = (value, mode = false) => { if (step === 'choice' && value === 'name') setCorporate(mode); setError(''); setStep(value) }
   const back = { name: setupGroup ? 'chat-intro' : 'choice', budget: 'name', 'draw-date': 'budget', 'draw-time': 'draw-date', 'gift-date': 'draw-time', 'gift-time': 'gift-date', join: 'choice' }
   const submit = async joining => {
     if (busy) return
@@ -54,7 +56,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
           response = { id: setupGroup.id }
         } else response = await api('/groups', 'POST', { ...data, setup_pending: true })
       }
-      setResult(response.id); setStep(joining || setupGroup ? 'success' : 'exclusions')
+      setResult(response.id); setStep(joining || setupGroup ? 'success' : corporate ? 'corporate-import' : 'exclusions')
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   const question = {
@@ -71,11 +73,13 @@ export default function Onboarding({ loading = false, authenticated = true, auth
     <div className={'flow-stage flow-' + actual} key={actual}>
       <div className="flow-character"><div className="gnome-shadow" /><div className="gnome-sprite"><Px m={GNOME} s={8} /></div><span className="pixel-spark spark-one">✦</span><span className="pixel-spark spark-two">✧</span></div>
       {actual === 'exclusions' && <CreationExclusions gid={result} onDone={() => setStep('success')} />}
+      {actual === 'corporate-import' && <CorporateImport gid={result} onBusy={setBusy} onDone={() => next('exclusions')} />}
       {actual === 'loading' && <><PixText lines={['HO HO HO']} s={4} /><p className="flow-caption">THE FACTORY IS WAKING UP<span className="loading-dots">...</span></p><div className="pixel-loader"><i /></div></>}
       {actual === 'auth' && <><h1>YOUR GNOME<br />IS WAITING</h1><p className="flow-caption">{authCaption(authCode)}</p><p role="alert" className="flow-error">{authError}</p><button className="btn iv" onClick={() => location.reload()}>Повторить вход</button></>}
       {actual === 'chat-intro' && <><span className="flow-eyebrow">YOUR CHAT, YOUR FACTORY</span><h1>У вас новая<br />группа!</h1><p className="flow-caption">Вы — организатор «{setupGroup.name}». Участники уже добавлены. Давайте по шагам настроим ваш обмен подарками.</p><button type="button" className="btn iv" onClick={() => next('name')}>Настроить обмен →</button></>}
       {actual === 'welcome' && <><span className="flow-eyebrow">A LITTLE SECRET. A LOT OF MAGIC.</span><h1>WELCOME GNOME<br />TO GNOME ALONE!</h1><p className="flow-caption">Добро пожаловать на фабрику подарков.<br />Ваше новогоднее приключение начинается здесь.</p><button className="btn iv" onClick={() => next('choice')}>Начать приключение →</button></>}
       {actual === 'choice' && <><span className="flow-eyebrow">LET’S MAKE SOME MAGIC</span><h1>Соберём<br />своих гномов?</h1><p className="flow-caption">Создайте свою группу или присоединитесь к друзьям.</p><button className="btn iv" onClick={() => next('name')}>Создать группу →</button><button className="btn ol" onClick={() => next('join')}>Присоединиться по коду</button></>}
+      {actual === 'choice' && <button className="btn ol corporate-choice" onClick={() => next('name', true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M8 11v2m8-2v2m-4-2v2m-4 3v2m8-2v2m-4-2v5" /></svg>Корпоративный режим</button>}
       {actual === 'budget-ok' && <><h1>GOT IT!</h1><p className="flow-caption">{Number(draft.budget).toLocaleString('ru-RU')} ₸ — гномы всё записали.</p><Px m={GIFT} s={5} /></>}
       {actual === 'success' && <><span className="flow-eyebrow">SPECIAL DELIVERY</span><h1>THE FACTORY<br />GOT YOUR REQUEST!</h1><p className="flow-caption">Гномы уже готовят вашу группу…</p><div className="factory-stamp"><Px m={FAC2} s={5} /><span>ACCEPTED ✓</span></div>{error && <><p role="alert" className="flow-error">{error}</p><button className="btn iv" onClick={() => Promise.resolve(onComplete(result)).catch(e => setError(e.message))}>Открыть группу</button></>}</>}
       {question && !loading && authenticated && <form className="flow-question" onSubmit={e => {

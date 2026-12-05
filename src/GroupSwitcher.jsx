@@ -12,7 +12,7 @@ export default function GroupSwitcher({ groups, selected, onSelect, onOpen }) {
     <button className="group-trigger" ref={trigger} aria-label="Выбрать группу" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}><span>{groups.find(g => g.id === selected)?.name || 'Мои группы'}</span><span className={'group-chevron' + (open ? ' open' : '')}>⌄</span></button>
     <span className="group-divider" aria-hidden="true" />
     <button className="group-join" onClick={() => { setOpen(false); onOpen('join') }}>Вступить</button>
-    <button className="group-create" aria-label="Создать новую группу" onClick={() => { setOpen(false); onOpen('name') }}>+</button>
+    <button className="group-create" aria-label="Создать новую группу" onClick={() => { setOpen(false); onOpen('choice') }}>+</button>
     {open && <div className="group-menu card" role="menu" aria-label="Мои группы">{groups.map(g => <button role="menuitem" className={g.id === selected ? 'selected' : ''} key={g.id} onClick={() => { onSelect(g.id); setOpen(false); trigger.current?.focus() }}><span>{g.name}</span>{g.id === selected && <span aria-hidden="true">✓</span>}</button>)}</div>}
   </div>
 }
