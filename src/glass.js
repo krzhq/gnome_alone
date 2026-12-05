@@ -138,6 +138,8 @@ function up() {
 }
 
 function down(e) {
+  // Native caret/selection/paste controls must never move with the glass card.
+  if (e.target.closest('input,textarea,select,option,label,button,a,summary,[contenteditable]')) { up(); return }
   held = true
   kick()
   gp = e.target.closest('.card,.sw')
@@ -167,6 +169,7 @@ export function initGlass(view) {
   document.addEventListener('pointermove', mv)
   document.addEventListener('pointerup', up)
   document.addEventListener('pointercancel', up)
+  document.addEventListener('focusin', up)
   view.addEventListener('scroll', onScroll, { passive: true })
   addEventListener('resize', glassify)
   if (document.fonts) document.fonts.ready.then(glassify)
@@ -179,6 +182,7 @@ export function initGlass(view) {
     document.removeEventListener('pointermove', mv)
     document.removeEventListener('pointerup', up)
     document.removeEventListener('pointercancel', up)
+    document.removeEventListener('focusin', up)
     view.removeEventListener('scroll', onScroll)
     removeEventListener('resize', glassify)
   }

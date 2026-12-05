@@ -66,9 +66,6 @@ def test_direct_story_request_publishes_and_repairs_legacy_missing_record(app):
     with Session(engine) as s:
         s.get(main.Group, gid).gift_at = '2000-12-25T12:00:00+00:00'
         s.commit()
-    assert client.get(path, headers=users[0]).json()['revealed'] is False
-    for headers in users[:3]:
-        assert client.put(path + '/status/bought', headers=headers, json={'value': True}).status_code == 200
     story = client.get(path + '/delivery/incoming', headers=users[1]).json()
     assert story['giver_name'] and not story['has_gift']
     with Session(engine) as s:

@@ -97,7 +97,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     if (!gid || chatSetupPending || flow || gameOpen || corporateOpen || leaving || scheduleOpen) return
     let pending = false, active = true
     const reload = async () => {
-      if (pending || document.hidden || document.querySelector('dialog[open],.fund-wizard,.corporate-surface')) return
+      if (pending || document.hidden || document.querySelector('dialog[open],.fund-wizard,.corporate-surface') || document.activeElement?.matches('input,textarea,select,[contenteditable]') || !window.getSelection()?.isCollapsed) return
       pending = true
       try { await refresh(gid) } catch (e) { if (active) setError(e.message) } finally { pending = false }
     }

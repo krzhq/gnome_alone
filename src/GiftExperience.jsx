@@ -3,21 +3,9 @@ import { FlowSurface } from './CorporateMode.jsx'
 import { Px } from './Px.jsx'
 import { FAC2, SANTA, TREE } from './sprites.js'
 import './gift-story.css'
+export { default as GiftComposer } from './GiftComposer.jsx'
 import Character from './Character.jsx'
 import { api } from './api.js'
-
-export function GiftComposer({ group, onSent }) {
-  const [title, setTitle] = useState(''), [image, setImage] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sent, setSent] = useState(false)
-  useEffect(() => {
-    let active = true
-    api(`/groups/${group.id}/delivery/outgoing`).then(d => { if (active && d) { setTitle(d.title); setImage(d.image); setSent(d.opened) } }).catch(() => {})
-    return () => { active = false }
-  }, [group.id])
-  return <details className="card gift-compose"><summary>Подготовить историю подарка</summary><p className="sub">Фото или название и ваш персонаж появятся у получателя только после анонса. Покупку отметьте отдельной кнопкой ниже.</p><form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { await api(`/groups/${group.id}/delivery`, 'PUT', { title, image, round: group.round }); await onSent(); setError('История сохранена для анонса!') } catch (e) { setError(e.message) } finally { setBusy(false) } }}>
-    {group.recipient.wishlist.length > 0 && <select aria-label="Подарок из вишлиста" defaultValue="" onChange={e => { if (e.target.value !== '') { const i = group.recipient.wishlist[Number(e.target.value)]; setTitle(i.t); setImage(i.image || '') } }}><option value="">Выбрать из вишлиста</option>{group.recipient.wishlist.map((i, k) => <option key={k} value={k}>{i.t}</option>)}</select>}
-    <input required maxLength={200} aria-label="Название подарка" placeholder="Название подарка" value={title} disabled={sent || group.revealed} onChange={e => setTitle(e.target.value)} /><input type="url" aria-label="Фото подарка" placeholder="Ссылка на фото (необязательно)" value={image} disabled={sent || group.revealed} onChange={e => setImage(e.target.value)} />{error && <p role="status" className="sub">{error}</p>}<button className="btn iv" disabled={busy || sent || group.revealed}>{group.revealed ? 'Подарок уже объявлен' : 'Сохранить для анонса'}</button>
-  </form></details>
-}
 
 export function GiftStoryScene({ story, phase }) {
   const [broken, setBroken] = useState(false)

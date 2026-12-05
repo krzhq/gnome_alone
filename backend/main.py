@@ -394,7 +394,7 @@ def publish_gifts(s, g, force=False):
     if not g.drawn or (not force and datetime.now(timezone.utc) < datetime.fromisoformat(g.gift_at)):
         return False
     pairs = list(s.scalars(select(Pair).where(Pair.group == g.id)))
-    if not pairs or (not force and not g.revealed and not all(p.bought for p in pairs)):
+    if not pairs:
         return False
     changed = False
     for pair in pairs:
@@ -1245,8 +1245,8 @@ def announce(gid: int, u=Depends(current), s=Depends(db)):
     pairs = s.scalars(select(Pair).where(Pair.group == gid)).all()
     if not g.drawn or datetime.now(timezone.utc) < datetime.fromisoformat(g.gift_at):
         raise HTTPException(409, 'Анонс доступен с даты вручения')
-    if not pairs or not all(p.bought for p in pairs):
-        raise HTTPException(409, 'Сначала каждый должен отметить покупку подарка')
+    if not pairs:
+        raise HTTPException(409, 'Сначала проведите жеребьёвку')
     return reveal(gid, u, s)
 
 
@@ -1314,8 +1314,8 @@ def reveal(gid: int, u=Depends(current), s=Depends(db)):
     if not g.drawn or datetime.now(timezone.utc) < datetime.fromisoformat(g.gift_at):
         raise HTTPException(409, 'Раскрытие доступно в день вручения')
     pairs = s.scalars(select(Pair).where(Pair.group == gid)).all()
-    if not pairs or not all(p.bought for p in pairs):
-        raise HTTPException(409, 'Сначала все должны отметить покупку подарка')
+    if not pairs:
+        raise HTTPException(409, 'Сначала проведите жеребьёвку')
     publish_gifts(s, g)
     s.commit()
     return {'ok': True}
@@ -1365,7 +1365,7 @@ def remove(u=Depends(current), s=Depends(db)):
 
 class DeliveryIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    image: str = Field(default='', max_length=2000, pattern=r'^(https://\S+)?$')
+    image: str = Field(default='', max_length=2200000)
     round: int | None = None
 
 
@@ -1383,10 +1383,24 @@ def deliver(gid: int, data: DeliveryIn, u=Depends(current), s=Depends(db)):
     if not record:
         record = Delivery(pair=p.id)
         s.add(record)
-    record.title, record.image = data.title.strip(), data.image
+    from backend.gift_photos import stored_image
+    record.title, record.image = data.title.strip(), stored_image(data.image)
     record.character = skin_snapshot
     s.commit()
     return {'ok': True}
+
+
+class PhotoIn(BaseModel):
+    source: str = Field(min_length=1, max_length=2200000)
+
+
+@app.post('/api/groups/{gid}/delivery/photo')
+def prepare_gift_photo(gid: int, data: PhotoIn, u=Depends(current), s=Depends(db)):
+    g, _ = member(s, gid, u.id)
+    if not g.drawn or g.revealed:
+        raise HTTPException(409, 'Фото можно добавить после жеребьёвки и до вручения.')
+    from backend.gift_photos import prepare_photo
+    return {'image': prepare_photo(data.source)}
 
 
 @app.get('/api/groups/{gid}/delivery/{direction}')

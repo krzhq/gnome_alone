@@ -177,6 +177,7 @@ export default function App() {
   const onTouchStart = (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }
   const onTouchEnd = (e) => {
     if (e.target.closest('.onboarding,input,textarea,select')) return
+    if (document.activeElement?.matches('input,textarea,select,[contenteditable]') || !window.getSelection()?.isCollapsed) return
     const dX = e.changedTouches[0].clientX - touch.current.x
     const dY = e.changedTouches[0].clientY - touch.current.y
     if (!gameOpen && Math.abs(dX) > 70 && Math.abs(dY) < 40) goTab(Math.max(0, Math.min(TABS.length - 1, tab + (dX < 0 ? 1 : -1))))
