@@ -21,7 +21,7 @@ PHRASES = json.loads((Path(__file__).parent / 'data' / 'advent_messages.json').r
 HELP = ('🎄 Команды фабрики в Telegram-чате:\n'
         '/creategroup (или /create) — создать обмен; автор команды станет организатором.\n'
         '/advent — включить ежедневные персональные пожелания в этом чате.\n'
-        '/advent stop — остановить пожелания.\n'
+        '/adventoff — выключить адвент.\n'
         '/stats — общий прогресс без тайных пар.\n'
         '/unbind — отвязать чат и удалить связанный обмен после подтверждения.\n'
         '/help — эта подсказка.\n\n'
@@ -255,6 +255,8 @@ async def handle_update(update):
             if old in ('left', 'kicked', 'restricted') or old is None:
                 return answer('🎄 Фабрика подключена к этому чату!\n/creategroup — создать обмен, /advent — пожелания каждому, /help — все команды.\nНазначьте меня администратором с правом отправки сообщений: тогда я смогу замечать участников автоматически. Telegram не передаёт мне полный список молчавших людей.')
         if not chat.active:
+            if command == 'adventoff':
+                return answer('Адвент выключен. Чтобы снова включить, отправьте /advent.')
             # /creategroup explicitly reconnects after a confirmed /unbind.
             if command not in ('creategroup', 'help', 'start'):
                 return None
@@ -312,17 +314,16 @@ async def handle_update(update):
                         s.add(m.Member(group=group.id, user=person.user))
             n = s.scalar(select(func.count()).select_from(m.Member).where(m.Member.group == group.id))
             return answer(f'🎁 Обмен «{group.name}» готов. Добавлено участников: {n}.\nАвтор первой команды — организатор; откройте Mini App и настройте бюджет и даты.\nМолчавшим участникам достаточно открыть группу кнопкой ниже или один раз написать в этом чате до жеребьёвки. Их профиль и членство создадутся автоматически, без регистрации.', await group_button(group.id))
-        if command == 'advent':
-            stop = len(parts) > 1 and parts[1].casefold() in ('stop', 'стоп')
+        if command in ('advent', 'adventoff'):
+            stop = command == 'adventoff' or len(parts) > 1 and parts[1].casefold() in ('stop', 'стоп')
             if stop:
                 if sender_id != chat.advent_started_by and not await may_manage(s, chat, sender_id):
                     return answer('Остановить адвент может запустивший его участник, организатор или администратор.')
                 chat.advent_enabled = 0
-                return answer('Адвент остановлен. Для продолжения отправьте /advent.')
+                return answer('Адвент выключен. Чтобы снова включить, отправьте /advent.')
             chat.advent_enabled, chat.advent_started_by = 1, chat.advent_started_by or sender_id or 0
             plan_day(s, chat, datetime.now(timezone.utc))
-            n = s.scalar(select(func.count()).select_from(m.TelegramChatMember).where(m.TelegramChatMember.chat_id == chat.chat_id, m.TelegramChatMember.active == 1))
-            return answer(f'🎄 Адвент включён для {n} известных участников! Каждый день с 09:00 до 22:00 ({chat.timezone}) каждому придёт своё пожелание в этот чат, в отдельное случайное время.\nТексты берём из 400 посланий фабрики. Новых замеченных участников добавляем автоматически.\nНа бесплатном Render отправка может задержаться, пока сервис спит.')
+            return answer('Адвент включён! Ожидайте сюрпризов и тёплых пожеланий!\n\nЧтобы выключить, отправьте /adventoff.')
         if command == 'stats':
             if not group:
                 return answer('Обмен ещё не создан. Отправьте /creategroup. Адвент можно запустить отдельно: /advent.')

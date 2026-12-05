@@ -156,7 +156,7 @@ def test_advent_persisted_daily_slots_mentions_no_burst_or_repeat(app, monkeypat
     for tid in (30, 40, 50):
         update({'from': person(tid), 'text': 'Всем привет'})
     reply, _ = update({'from': person(30), 'text': '/advent'})
-    assert '400' in reply['text']
+    assert reply['text'] == 'Адвент включён! Ожидайте сюрпризов и тёплых пожеланий!\n\nЧтобы выключить, отправьте /adventoff.'
     assert len(group_chat.PHRASES) == len(set(group_chat.PHRASES)) == 400
     with Session(engine) as session:
         jobs = session.scalars(select(main.AdventDelivery).order_by(main.AdventDelivery.scheduled_at)).all()
@@ -185,8 +185,8 @@ def test_advent_persisted_daily_slots_mentions_no_burst_or_repeat(app, monkeypat
         assert session.scalar(select(func.count()).select_from(main.AdventDelivery).where(main.AdventDelivery.status == 'sent')) == 5
     asyncio.run(group_chat.advent_tick(due + timedelta(minutes=60)))
     assert len(sent) == 5
-    stop, _ = update({'from': person(30), 'text': '/advent stop'})
-    assert 'остановлен' in stop['text']
+    stop, _ = update({'from': person(30), 'text': '/adventoff'})
+    assert 'выключен' in stop['text']
     asyncio.run(group_chat.advent_tick(now + timedelta(days=1)))
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(main.AdventDelivery)) == 5
@@ -200,7 +200,7 @@ def test_member_left_and_400_message_history(app):
         assert not session.get(main.TelegramChatMember, (CHAT['id'], 30)).active
         assert session.scalar(select(func.count()).select_from(main.Group)) == 0
     reply, _ = update({'from': person(10), 'text': '/help'})
-    assert '/creategroup' in reply['text'] and '/advent' in reply['text'] and '/bind' not in reply['text']
+    assert '/creategroup' in reply['text'] and '/adventoff' in reply['text'] and '/bind' not in reply['text']
 
 
 def test_precreated_chat_profile_links_to_supabase_without_duplicate(app, monkeypatch):

@@ -14,6 +14,7 @@ BOT_HANDLE = os.getenv('BOT_USERNAME', '').lstrip('@')
 GROUP_COMMANDS = [
     {'command': 'creategroup', 'description': 'Создать обмен для этого чата'},
     {'command': 'advent', 'description': 'Ежедневные пожелания участникам'},
+    {'command': 'adventoff', 'description': 'Выключить адвент'},
     {'command': 'stats', 'description': 'Общий прогресс обмена'},
     {'command': 'unbind', 'description': 'Отвязать чат с подтверждением'},
     {'command': 'help', 'description': 'Краткая помощь'},
