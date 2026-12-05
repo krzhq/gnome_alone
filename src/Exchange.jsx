@@ -7,7 +7,6 @@ import GiftSuggestions from './GiftSuggestions.jsx'
 import GroupSwitcher from './GroupSwitcher.jsx'
 import GroupMembers from './GroupMembers.jsx'
 import Onboarding from './Onboarding.jsx'
-import ChatGroupSetup from './ChatGroupSetup.jsx'
 import { Px } from './Px.jsx'
 import { GIFT } from './sprites.js'
 import WishProduct, { ProductImport, ManualProductFields } from './WishProduct.jsx'
@@ -21,13 +20,27 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
   const activeGroup = useRef(gid)
   activeGroup.current = gid
   const [g, setG] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const completedChatSetups = useRef(new Set())
+  const chatSetupPending = Boolean(g?.owner && g.chat_setup_required && !completedChatSetups.current.has(g.id))
   const [mode, setMode] = useState('santa'), [messages, setMessages] = useState([])
 
   const [avoid, setAvoid] = useState(''), [editingCharacter, setEditingCharacter] = useState(false)
   const [text, setText] = useState(''), [deleting, setDeleting] = useState(false)
   async function refresh(id = gid) {
-    const list = await api('/groups'); setGroups(list)
-    if (id) { const value = await api('/groups/' + id); if (activeGroup.current === id) { setG(value); onUpdate?.() } }
+    const list = await api('/groups'); setGroups(list.map(item => completedChatSetups.current.has(item.id) ? { ...item, chat_setup_required: false } : item))
+    if (id) {
+      const value = await api('/groups/' + id)
+      if (completedChatSetups.current.has(id)) value.chat_setup_required = false
+      if (activeGroup.current === id) { setG(value); onUpdate?.() }
+    }
+  }
+  async function completedChatSetup(id) {
+    const saved = await api(`/groups/${id}`)
+    if (saved.chat_setup_required) throw new Error('Настройка ещё не подтверждена сервером. Нажмите «Открыть группу», чтобы повторить проверку.')
+    completedChatSetups.current.add(id)
+    setG(saved)
+    setGroups(list => list.map(item => item.id === id ? { ...item, name: saved.name, chat_setup_required: false } : item))
+    onHome?.()
   }
   async function run(fn) {
     if (busy) return
@@ -68,12 +81,14 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     return () => { active = false }
   }, [])
   useEffect(() => {
-    setG(null)
-    if (!gid) return
+    setG(current => current?.id === gid ? current : null)
+  }, [gid])
+  useEffect(() => {
+    if (!gid || chatSetupPending || flow || gameOpen) return
     refresh(gid).catch(e => setError(e.message))
     const timer = setInterval(() => { if (tab !== 3 && !gameOpen && !document.hidden && !document.querySelector('dialog[open]')) refresh(gid).catch(e => setError(e.message)) }, 15000)
     return () => clearInterval(timer)
-  }, [gid, tab, gameOpen])
+  }, [gid, tab, gameOpen, chatSetupPending, flow])
   useEffect(() => { if (g) setAvoid(g.avoid) }, [g?.id, g?.avoid])
   useEffect(() => {
     setMessages([])
@@ -118,6 +133,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
   const wishes = items => items.length ? items.map((i, k) => <WishProduct key={k} item={i} />) : <p className="sub">Пока пусто</p>
   if (gameOpen) return <div className="game-surface"><iframe ref={gameFrame} className="game-frame" src="/game/index.html" title="Щелкунчик: Снежный экспресс" allow="autoplay" /><button type="button" className="game-close" aria-label="Закрыть игру" title="Закрыть игру" onClick={onGameClose}>×</button></div>
   if (booting || !me || flow || (!groups.length && !gid)) return <Onboarding initialStep={flow || 'choice'} loading={booting} authenticated={Boolean(me)} authError={error} authCode={authCode} welcome={flow === 'welcome'} canClose={groups.length > 0} onClose={() => setFlow('')} onComplete={async id => { setGid(id); await refresh(id); setFlow(''); onHome?.() }} />
+  if (chatSetupPending) return <Onboarding key={`chat-setup-${g.id}`} setupGroup={g} onComplete={completedChatSetup} />
   return <div className="exchange">
     {error && <div role="alert" className="ban">{error}</div>}
     {!me ? <>{hero('Gnome Alone', 'Вход через Telegram', art)}<p className="sub">{busy ? 'Подключаемся…' : 'Откройте Mini App из вашего бота. Для локальной разработки включите DEV_AUTH в .env.'}</p><button className="btn" onClick={() => location.reload()}>Повторить</button></> : <>
@@ -126,7 +142,6 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     {g && tab === 0 && <>
       {g.drawn && <div className="ban draw-complete-banner"><span>Жеребьёвка проведена</span><time>{g.drawn_at ? new Date(g.drawn_at).toLocaleString('ru-RU') : ''}</time></div>}
       {hero(<span className="candy-title">{g.name}</span>, 'Тайный Санта', art)}
-      {g.owner && g.chat_setup_required && <ChatGroupSetup key={g.id} group={g} onSaved={refresh} />}
       {!g.owner && g.chat_setup_required && <div className="card" role="status">Организатор ещё настраивает бюджет и даты обмена. Ваше место в группе уже сохранено.</div>}
       {g.telegram_chat && <p className="sub">Из Telegram-чата добавлено: {g.chat_members_known}{g.chat_member_count > 0 ? ` · в чате около ${g.chat_member_count} участников` : ''}. Молчавшим участникам достаточно один раз написать в чате до жеребьёвки.</p>}
       {!g.chat_setup_required && <div className="card row"><div className="stat"><b>{g.budget.toLocaleString()} ₸</b><span>бюджет</span></div><div className="stat"><b>{g.drawn ? (g.drawn_at ? date(g.drawn_at) : 'Проведена') : date(g.draw_at)}</b><span>{g.drawn ? 'жеребьёвка проведена' : 'жеребьёвка'}</span></div><div className="stat"><b>{date(g.gift_at)}</b><span>вручение</span></div></div>}

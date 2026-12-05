@@ -270,3 +270,48 @@ def test_silent_member_opening_group_deep_link_is_verified_and_auto_added(app, m
     outsider = login(70, 'group_' + str(gid))
     assert client.get('/api/groups', headers=outsider).json() == []
     assert client.get(f'/api/groups/{gid}', headers=outsider).status_code == 403
+
+
+def test_chat_setup_stays_complete_after_reopen_repeated_commands_and_stale_submission(app):
+    client, update, login, engine, _ = app
+    update({'from': person(30), 'text': '/creategroup'})
+    owner = login(30)
+    gid = client.get('/api/groups', headers=owner).json()[0]['id']
+    path = f'/api/groups/{gid}'
+    assert client.get(path, headers=owner).json()['chat_setup_required']
+    settings = {'name': 'Настроенные друзья', 'budget': 7000, 'draw_at': '2030-12-20T12:30:00Z', 'gift_at': '2030-12-25T16:00:00Z', 'initial_setup': True}
+    response = client.put(path + '/settings', headers=owner, json=settings)
+    assert response.status_code == 200 and response.json()['id'] == gid
+    for _ in range(4):
+        assert not client.get(path, headers=owner).json()['chat_setup_required']
+    update({'from': person(30), 'text': '/creategroup'})
+    reopened = login(30, 'group_' + str(gid))
+    assert not client.get('/api/groups', headers=reopened).json()[0]['chat_setup_required']
+    # A stale tab's initial setup cannot replace the settings already committed.
+    stale = {**settings, 'budget': 15000, 'name': 'Старый черновик'}
+    assert client.put(path + '/settings', headers=reopened, json=stale).status_code == 200
+    result = client.get(path, headers=reopened).json()
+    assert result['budget'] == 7000 and result['name'] == settings['name']
+    assert not result['chat_setup_required']
+    with Session(engine) as session:
+        assert session.get(main.TelegramChat, CHAT['id']).setup_complete == 1
+        assert session.get(main.DrawState, gid).ready == 1
+        assert session.scalar(select(func.count()).select_from(main.Group)) == 1
+
+
+def test_configuring_group_marks_all_linked_chats_complete(app):
+    client, update, login, engine, _ = app
+    update({'from': person(30), 'text': '/creategroup'})
+    owner = login(30)
+    gid = client.get('/api/groups', headers=owner).json()[0]['id']
+    with Session(engine) as session:
+        group = session.get(main.Group, gid)
+        session.add(main.TelegramChat(chat_id=-100000222, title='Второй связанный чат'))
+        session.flush()
+        session.add(main.TelegramGroupLink(chat_id=-100000222, group=gid, linked_by=group.owner))
+        session.commit()
+    settings = {'name': 'Друзья', 'budget': 6000, 'draw_at': '2030-12-20T12:30:00Z', 'gift_at': '2030-12-25T16:00:00Z', 'initial_setup': True}
+    assert client.put(f'/api/groups/{gid}/settings', headers=owner, json=settings).status_code == 200
+    with Session(engine) as session:
+        assert all(chat.setup_complete for chat in session.scalars(select(main.TelegramChat)))
+    assert not client.get(f'/api/groups/{gid}', headers=owner).json()['chat_setup_required']

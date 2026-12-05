@@ -4,9 +4,20 @@ import { GNOME, FAC2, GIFT } from './sprites.js'
 import { api, authCaption } from './api.js'
 import { CreationExclusions } from './DrawPanel.jsx'
 
-export default function Onboarding({ loading = false, authenticated = true, authError = '', authCode = '', welcome = false, initialStep = 'choice', canClose = false, onClose, onComplete }) {
-  const [step, setStep] = useState(welcome ? 'welcome' : initialStep)
-  const [draft, setDraft] = useState({ name: '', budget: 15000, drawDate: '', drawTime: '18:00', giftDate: '', giftTime: '18:00' })
+function initialDraft(group) {
+  const localParts = value => {
+    const date = new Date(value)
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString()
+    return [local.slice(0, 10), local.slice(11, 16)]
+  }
+  const [drawDate, drawTime] = group ? localParts(group.draw_at) : ['', '18:00']
+  const [giftDate, giftTime] = group ? localParts(group.gift_at) : ['', '18:00']
+  return { name: group?.name || '', budget: group?.budget || 15000, drawDate, drawTime, giftDate, giftTime }
+}
+
+export default function Onboarding({ loading = false, authenticated = true, authError = '', authCode = '', welcome = false, initialStep = 'choice', setupGroup = null, canClose = false, onClose, onComplete }) {
+  const [step, setStep] = useState(setupGroup ? 'chat-intro' : welcome ? 'welcome' : initialStep)
+  const [draft, setDraft] = useState(() => initialDraft(setupGroup))
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState(null)
   const actual = loading ? 'loading' : !authenticated ? 'auth' : step
   const complete = useRef(onComplete)
@@ -24,7 +35,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
   }, [step, result])
   const update = (key, value) => setDraft(d => ({ ...d, [key]: value }))
   const next = value => { setError(''); setStep(value) }
-  const back = { name: 'choice', budget: 'name', 'draw-date': 'budget', 'draw-time': 'draw-date', 'gift-date': 'draw-time', 'gift-time': 'gift-date', join: 'choice' }
+  const back = { name: setupGroup ? 'chat-intro' : 'choice', budget: 'name', 'draw-date': 'budget', 'draw-time': 'draw-date', 'gift-date': 'draw-time', 'gift-time': 'gift-date', join: 'choice' }
   const submit = async joining => {
     if (busy) return
     setError(''); setBusy(true)
@@ -37,9 +48,13 @@ export default function Onboarding({ loading = false, authenticated = true, auth
       } else {
         const draw = new Date(`${draft.drawDate}T${draft.drawTime}`), gift = new Date(`${draft.giftDate}T${draft.giftTime}`)
         if (gift <= draw) throw new Error('Вручение должно быть позже жеребьёвки. Вернитесь и измените дату или время.')
-        response = await api('/groups', 'POST', { name: draft.name.trim(), budget: Number(draft.budget), draw_at: draw.toISOString(), gift_at: gift.toISOString(), setup_pending: true })
+        const data = { name: draft.name.trim(), budget: Number(draft.budget), draw_at: draw.toISOString(), gift_at: gift.toISOString() }
+        if (setupGroup) {
+          await api(`/groups/${setupGroup.id}/settings`, 'PUT', { ...data, initial_setup: true })
+          response = { id: setupGroup.id }
+        } else response = await api('/groups', 'POST', { ...data, setup_pending: true })
       }
-      setResult(response.id); setStep(joining ? 'success' : 'exclusions')
+      setResult(response.id); setStep(joining || setupGroup ? 'success' : 'exclusions')
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   const question = {
@@ -58,6 +73,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
       {actual === 'exclusions' && <CreationExclusions gid={result} onDone={() => setStep('success')} />}
       {actual === 'loading' && <><PixText lines={['HO HO HO']} s={4} /><p className="flow-caption">THE FACTORY IS WAKING UP<span className="loading-dots">...</span></p><div className="pixel-loader"><i /></div></>}
       {actual === 'auth' && <><h1>YOUR GNOME<br />IS WAITING</h1><p className="flow-caption">{authCaption(authCode)}</p><p role="alert" className="flow-error">{authError}</p><button className="btn iv" onClick={() => location.reload()}>Повторить вход</button></>}
+      {actual === 'chat-intro' && <><span className="flow-eyebrow">YOUR CHAT, YOUR FACTORY</span><h1>У вас новая<br />группа!</h1><p className="flow-caption">Вы — организатор «{setupGroup.name}». Участники уже добавлены. Давайте по шагам настроим ваш обмен подарками.</p><button type="button" className="btn iv" onClick={() => next('name')}>Настроить обмен →</button></>}
       {actual === 'welcome' && <><span className="flow-eyebrow">A LITTLE SECRET. A LOT OF MAGIC.</span><h1>WELCOME GNOME<br />TO GNOME ALONE!</h1><p className="flow-caption">Добро пожаловать на фабрику подарков.<br />Ваше новогоднее приключение начинается здесь.</p><button className="btn iv" onClick={() => next('choice')}>Начать приключение →</button></>}
       {actual === 'choice' && <><span className="flow-eyebrow">LET’S MAKE SOME MAGIC</span><h1>Соберём<br />своих гномов?</h1><p className="flow-caption">Создайте свою группу или присоединитесь к друзьям.</p><button className="btn iv" onClick={() => next('name')}>Создать группу →</button><button className="btn ol" onClick={() => next('join')}>Присоединиться по коду</button></>}
       {actual === 'budget-ok' && <><h1>GOT IT!</h1><p className="flow-caption">{Number(draft.budget).toLocaleString('ru-RU')} ₸ — гномы всё записали.</p><Px m={GIFT} s={5} /></>}

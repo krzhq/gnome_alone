@@ -223,7 +223,7 @@ async def handle_update(update):
                 s.add(new_chat)
                 s.flush()
             else:
-                new_chat.setup_complete = chat.setup_complete
+                new_chat.setup_complete = max(new_chat.setup_complete, chat.setup_complete)
                 new_chat.advent_enabled = max(new_chat.advent_enabled, chat.advent_enabled)
                 new_chat.advent_started_by = new_chat.advent_started_by or chat.advent_started_by
                 new_chat.timezone = chat.timezone

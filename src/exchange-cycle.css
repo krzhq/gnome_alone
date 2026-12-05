@@ -22,10 +22,6 @@
 .home-game-button svg{max-width:30px;max-height:30px;image-rendering:pixelated}
 .home-game-button:active{transform:scale(.94);background:#f3eedc1a}
 .home-game-button:focus-visible{outline:2px solid var(--ivory);outline-offset:3px}
-.chat-group-setup{display:grid;gap:12px;margin:12px 0;padding:18px}
-.chat-group-setup h2{margin:0}
-.chat-group-setup label{display:grid;gap:2px;color:var(--mut);font-size:13px}
-.chat-group-setup input{min-width:0;margin-top:4px;color:var(--ivory)}
 .group-member-tools{display:flex;align-items:center;gap:7px}
 .group-manage-toggle{display:grid;place-items:center;width:38px;height:38px;padding:9px;border-radius:11px;border:1px solid #f3eedc18;background:#f3eedc08;color:var(--mut);cursor:pointer;transition:background .18s,color .18s,transform .18s}
 .group-manage-toggle svg{width:20px;height:20px;fill:currentColor}

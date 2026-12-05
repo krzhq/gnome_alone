@@ -328,9 +328,8 @@ def notice(s, uid, text, kind):
 def perform_draw(s, g, manual=False):
     if g.drawn:
         raise HTTPException(409, 'Жеребьёвка уже проведена')
-    linked = s.scalar(select(TelegramGroupLink).where(TelegramGroupLink.group == g.id))
-    chat = s.get(TelegramChat, linked.chat_id) if linked else None
-    if chat and not chat.setup_complete:
+    chats = linked_group_chats(s, g.id)
+    if chats and not any(chat.setup_complete for chat in chats):
         raise HTTPException(409, 'Сначала организатор должен настроить бюджет и даты группы из Telegram-чата.')
     state = draw_state(s, g.id)
     if not state.ready and not manual:
@@ -667,32 +666,50 @@ class GroupIn(BaseModel):
     setup_pending: bool = False
 
 
+class GroupSettingsIn(GroupIn):
+    initial_setup: bool = False
+
+
+def linked_group_chats(s, gid):
+    return s.scalars(select(TelegramChat).join(TelegramGroupLink, TelegramGroupLink.chat_id == TelegramChat.chat_id).where(TelegramGroupLink.group == gid).order_by(TelegramChat.chat_id)).all()
+
+
 def telegram_group_state(s, gid):
-    link = s.scalar(select(TelegramGroupLink).where(TelegramGroupLink.group == gid))
-    chat = s.get(TelegramChat, link.chat_id) if link else None
+    chats = linked_group_chats(s, gid)
+    chat = next((item for item in chats if item.active), chats[0] if chats else None)
+    group = s.get(Group, gid)
+    configured = any(item.setup_complete for item in chats) or bool(group and group.drawn)
     return {'telegram_chat': bool(chat and chat.active),
-            'chat_setup_required': bool(chat and not chat.setup_complete),
+            'chat_setup_required': bool(chat and not configured),
             'chat_members_known': s.scalar(select(func.count()).select_from(TelegramChatMember).where(TelegramChatMember.chat_id == chat.chat_id, TelegramChatMember.active == 1)) if chat else 0,
             'chat_member_count': max(0, chat.member_count - 1) if chat else 0}
 
 
 @app.put('/api/groups/{gid}/settings')
-def configure_group(gid: int, data: GroupIn, u=Depends(current), s=Depends(db)):
+def configure_group(gid: int, data: GroupSettingsIn, u=Depends(current), s=Depends(db)):
     group, _ = member(s, gid, u.id, True)
+    group = s.scalar(select(Group).where(Group.id == gid).with_for_update().execution_options(populate_existing=True))
+    if not group:
+        raise HTTPException(403, 'Группа удалена или больше недоступна.')
+    chats = linked_group_chats(s, gid)
+    if data.initial_setup and (group.drawn or any(chat.setup_complete for chat in chats)):
+        # A stale second tab must not reopen setup or overwrite saved settings.
+        for chat in chats:
+            chat.setup_complete = 1
+        s.commit()
+        return {'ok': True, 'id': gid, 'setup_complete': True}
     if group.drawn:
         raise HTTPException(409, 'После жеребьёвки менять настройки обмена нельзя.')
     if not data.draw_at.tzinfo or not data.gift_at.tzinfo or data.gift_at <= data.draw_at:
         raise HTTPException(422, 'Дата вручения должна быть позже жеребьёвки; укажите часовой пояс.')
     group.name, group.budget = data.name, data.budget
     group.draw_at, group.gift_at = data.draw_at.isoformat(), data.gift_at.isoformat()
-    link = s.scalar(select(TelegramGroupLink).where(TelegramGroupLink.group == gid))
-    chat = s.get(TelegramChat, link.chat_id) if link else None
-    if chat:
+    for chat in chats:
         chat.setup_complete = 1
     state = draw_state(s, gid)
     state.ready, state.error = int(not data.setup_pending), ''
     s.commit()
-    return {'ok': True}
+    return {'ok': True, 'id': gid, 'setup_complete': True}
 
 
 @app.post('/api/groups')
