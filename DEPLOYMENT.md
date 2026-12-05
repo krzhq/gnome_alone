@@ -22,6 +22,12 @@
    Пароль с символами `@:/?#%` должен быть URL-encoded.
 5. Скопируйте Project URL, legacy JWT `anon` и legacy JWT `service_role` API keys
    в настройки Render. Это разные значения: API key не является паролем БД.
+   Project URL находится в настройках **конкретного проекта** (Data API / API URL;
+   расположение пункта может зависеть от версии Dashboard). Нужен адрес
+   `https://<project-ref>.supabase.co`, а не ссылка на сайт Dashboard.
+   `https://supabase.com/dashboard/org/...` — адрес организации, её ID нельзя
+   использовать как project-ref. Неверный адрес отвергается до отправки ключей;
+   ответы Auth `404/405` показываются как ошибка endpoint, а не ошибка service_role.
 
 Настраиваемых ENV внутри Supabase для этого приложения **нет**. SQL, Auth provider,
 настройки регистрации и URL задаются в Dashboard. Edge Functions не используются.

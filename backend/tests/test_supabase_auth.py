@@ -110,6 +110,7 @@ def test_postgres_timestamps_keep_api_iso_format():
     (422, {'code': 'email_provider_disabled'}, 'SUPABASE_EMAIL_DISABLED'),
     (500, {'msg': 'private-user-data-in-upstream-text'}, 'SUPABASE_AUTH_UNAVAILABLE'),
     (429, {}, 'SUPABASE_RATE_LIMIT'),
+    (405, {}, 'SUPABASE_ENDPOINT_INVALID'),
 ])
 def test_supabase_errors_are_actionable_without_leaking_upstream_data(monkeypatch, status, body, expected):
     monkeypatch.setenv('SUPABASE_URL', 'https://test.supabase.co')
@@ -131,3 +132,48 @@ def test_bot_token_and_bridge_secret_have_different_roles(monkeypatch):
     with pytest.raises(HTTPException) as caught:
         supabase_auth.sign_in('123', 'Name', '', '')
     assert caught.value.detail['code'] == 'SUPABASE_BRIDGE_SECRET_INVALID'
+
+
+@pytest.mark.parametrize('value', [
+    'https://supabase.com/dashboard/org/kdbgmnbmfntklbcifycn',
+    '[https://supabase.com/dashboard/org/example](https://supabase.com/dashboard/org/example)',
+    'https://supabase.com/dashboard/project/example',
+    'https://gnome-alone-api.onrender.com',
+    'https://project.supabase.co/rest/v1/profiles',
+    'https://project.supabase.co@wrong.example',
+    'https://user:private@project.supabase.co',
+])
+def test_dashboard_and_wrong_hosts_never_receive_server_credentials(monkeypatch, value):
+    monkeypatch.setenv('SUPABASE_URL', value)
+    monkeypatch.setenv('SUPABASE_SERVICE_ROLE_KEY', 'private-key')
+
+    def unexpected_request(*args, **kwargs):
+        pytest.fail('No request should be sent to an invalid Supabase host')
+
+    monkeypatch.setattr(supabase_auth.httpx, 'request', unexpected_request)
+    with pytest.raises(HTTPException) as caught:
+        supabase_auth.request('POST', 'admin/users', admin=True, payload={})
+    assert caught.value.status_code == 503
+    assert caught.value.detail['code'] == 'SUPABASE_URL_INVALID'
+    assert 'private-key' not in str(caught.value.detail)
+
+
+@pytest.mark.parametrize('value', [
+    'https://example.supabase.co',
+    ' https://example.supabase.co/ ',
+    '[Project URL](https://example.supabase.co)',
+    'https://example.supabase.co/auth/v1/',
+    'https://example.supabase.co/rest/v1',
+])
+def test_project_url_has_one_auth_prefix(monkeypatch, value):
+    monkeypatch.setenv('SUPABASE_URL', value)
+    monkeypatch.setenv('SUPABASE_SERVICE_ROLE_KEY', 'private-key')
+    calls = []
+
+    def remote(method, url, **kwargs):
+        calls.append((method, url))
+        return httpx.Response(200, json={})
+
+    monkeypatch.setattr(supabase_auth.httpx, 'request', remote)
+    supabase_auth.request('POST', 'admin/users', admin=True, payload={})
+    assert calls == [('POST', 'https://example.supabase.co/auth/v1/admin/users')]

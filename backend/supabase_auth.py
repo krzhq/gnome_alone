@@ -4,6 +4,8 @@ import hmac
 import os
 import time
 import logging
+import re
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import HTTPException
@@ -11,6 +13,28 @@ from fastapi import HTTPException
 
 def enabled():
     return os.getenv('AUTH_PROVIDER', 'telegram') == 'supabase'
+
+
+def project_url():
+    """Validate the hosted project's origin before attaching any secret headers."""
+    value = os.getenv('SUPABASE_URL', '').strip()
+    markdown = re.fullmatch(r'\[[^\]]+\]\((https://[^\s)]+)\)', value)
+    if markdown:
+        value = markdown.group(1)
+    try:
+        url = urlsplit(value)
+        hostname = url.hostname or ''
+        if (url.scheme != 'https' or not re.fullmatch(r'[a-z0-9-]+\.supabase\.co', hostname)
+                or url.username or url.password or url.port not in (None, 443)
+                or url.query or url.fragment or re.search(r'[\s\[\]"\'<>]', value)
+                or url.path.rstrip('/') not in ('', '/auth/v1', '/rest/v1')):
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(503, {
+            'code': 'SUPABASE_URL_INVALID',
+            'message': 'Неверный SUPABASE_URL на Render. Нужен Project URL конкретного проекта: https://<project-ref>.supabase.co. Адрес supabase.com/dashboard/org/... — панель организации, а не API. Скопируйте Project URL в настройках проекта Supabase.',
+        }) from None
+    return 'https://' + hostname
 
 
 def upstream_error(response, *, admin, bearer, path):
@@ -31,6 +55,8 @@ def upstream_error(response, *, admin, bearer, path):
     if isinstance(code, str) and code in known:
         error_code, message = known[code]
         status = 503
+    elif response.status_code in (404, 405):
+        error_code, message, status = 'SUPABASE_ENDPOINT_INVALID', 'Supabase Auth endpoint не найден или не поддерживает метод. Проверьте Project URL в SUPABASE_URL; адрес Dashboard и адрес организации не подходят.', 503
     elif response.status_code == 429:
         error_code, message, status = 'SUPABASE_RATE_LIMIT', 'Supabase временно ограничил число попыток входа. Попробуйте позже.', 503
     elif response.status_code >= 500:
@@ -47,7 +73,7 @@ def upstream_error(response, *, admin, bearer, path):
 
 
 def request(method, path, *, admin=False, bearer=None, payload=None):
-    url = os.environ['SUPABASE_URL'].rstrip('/')
+    url = project_url()
     key = os.environ['SUPABASE_SERVICE_ROLE_KEY'] if admin else os.environ['SUPABASE_ANON_KEY']
     headers = {'apikey': key, 'Authorization': 'Bearer ' + (bearer or key)}
     try:
