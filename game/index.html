@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0e2a1e" />
+<title>Щелкунчик: Снежный экспресс</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --gold:#b3d3a0; --gold2:#5fb67f; --night:#0e2a1e; --night2:#143523;
+    --red:#d6402f; --glass:rgba(10,10,10,.48); --line:rgba(159,187,169,.48);
+    --st: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+    --sb: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--night);overflow:hidden;color:#fff;
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #frost{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .45s ease}
+  #frost.blink{animation:frostBlink .35s infinite alternate}
+  @keyframes frostBlink{from{opacity:.25}to{opacity:.9}}
+  .vignette{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 120% 90% at 50% 55%, transparent 58%, rgba(4,8,22,.55) 100%)}
+
+  /* ---------- glass ---------- */
+  .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;
+    padding:calc(var(--st) + 16px) 16px calc(var(--sb) + 16px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+    transition:opacity .35s ease, visibility .35s ease, transform .35s ease}
+  .screen.hidden{opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.04)}
+  .card{position:relative;width:min(90vw,380px);max-height:calc(100dvh - var(--st) - var(--sb) - 32px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:30px 22px 22px;text-align:center;border-radius:22px;
+    background:linear-gradient(160deg,rgba(24,55,39,.86),rgba(10,27,19,.9));
+    -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+    border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 20px 48px rgba(0,0,0,.38), 0 0 36px rgba(95,182,127,.12)}
+  .card::before,.card::after{content:'❄';position:absolute;color:rgba(200,235,255,.55);font-size:18px;text-shadow:0 0 8px #9fe3ff}
+  .card::before{left:14px;bottom:10px}.card::after{right:14px;bottom:10px}
+
+  .garland{position:absolute;top:-9px;left:22px;right:22px;height:20px;display:flex;justify-content:space-between;pointer-events:none}
+  .garland::before{content:'';position:absolute;left:-6px;right:-6px;top:2px;height:12px;border-bottom:1.5px solid rgba(255,209,102,.6);border-radius:0 0 50% 50%}
+  .garland i{position:relative;width:9px;height:13px;margin-top:6px;border-radius:50% 50% 45% 45%;background:var(--c);
+    box-shadow:0 0 10px 2px var(--c);animation:blink 1.8s infinite ease-in-out}
+  .garland i:nth-child(2n){margin-top:10px}
+  .garland i:nth-child(5n+1){--c:#FFD166;animation-delay:0s}
+  .garland i:nth-child(5n+2){--c:#EF476F;animation-delay:.35s}
+  .garland i:nth-child(5n+3){--c:#06D6A0;animation-delay:.7s}
+  .garland i:nth-child(5n+4){--c:#4CC9F0;animation-delay:1.05s}
+  .garland i:nth-child(5n){--c:#FF9F1C;animation-delay:1.4s}
+  @keyframes blink{0%,100%{opacity:1;filter:brightness(1.2)}50%{opacity:.35;filter:brightness(.6)}}
+
+  .title{font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:clamp(30px,9vw,42px);line-height:1.05;margin:6px 0 5px;color:var(--ivory,#f3eedc);letter-spacing:-.06em}
+  .subtitle{font-family:Inter,system-ui,sans-serif;font-size:clamp(17px,5vw,21px);font-weight:600;color:#b3d3a0;margin-bottom:12px;letter-spacing:-.04em}
+  .story{font-size:14px;line-height:1.45;color:rgba(230,240,255,.82);margin:0 4px 16px;font-weight:600}
+  .best{display:inline-flex;gap:8px;align-items:center;padding:8px 16px;border-radius:999px;margin-bottom:20px;
+    background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.4);color:var(--gold);font-weight:900;font-size:16px}
+  .hint{margin-top:16px;font-size:12.5px;line-height:1.5;color:rgba(220,232,255,.65);font-weight:600}
+  .hint b{color:rgba(255,224,150,.9)}
+
+  .btn{appearance:none;border:0;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .btn-main{position:relative;overflow:hidden;width:100%;padding:16px 20px;border-radius:16px;
+    font-family:Inter,system-ui,sans-serif;font-size:19px;font-weight:700;color:#0e2a1e;letter-spacing:-.03em;
+    background:linear-gradient(180deg,#dcebc9 0%,#b3d3a0 50%,#7fa878 100%);
+    box-shadow:0 0 0 1px rgba(243,238,220,.3) inset, 0 6px 0 #426b4d, 0 10px 24px rgba(95,182,127,.22);
+    animation:glowPulse 2.2s infinite ease-in-out;transition:transform .12s ease, box-shadow .12s ease}
+  .btn-main:active{transform:translateY(4px);box-shadow:0 0 0 1px rgba(243,238,220,.3) inset,0 2px 0 #426b4d,0 5px 14px rgba(95,182,127,.2)}
+  .btn-main::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:sheen 3s infinite}
+  @keyframes sheen{0%,55%{left:-60%}100%{left:130%}}
+  @keyframes glowPulse{0%,100%{filter:drop-shadow(0 0 5px rgba(179,211,160,.18))}50%{filter:drop-shadow(0 0 13px rgba(179,211,160,.45))}}
+  .btn-sec{width:100%;margin-top:12px;padding:13px 16px;border-radius:16px;font-weight:900;font-size:16px;color:#fff;
+    background:rgba(243,238,220,.07);border:1px solid var(--line);transition:background .15s, transform .12s}
+  .btn-sec:active{transform:scale(.98);background:rgba(179,211,160,.15)}
+  .btn-sec:disabled{opacity:.5}
+  .btn-link{margin-top:12px;background:none;color:rgba(220,232,255,.7);font-weight:800;font-size:14px;padding:6px 12px}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;left:0;right:0;top:0;z-index:5;pointer-events:none;padding:calc(var(--st) + 10px) 10px 0;transition:opacity .3s}
+  #hud.hidden{opacity:0}
+  .hud-row{display:flex;gap:8px;align-items:center}
+  .pill{display:flex;align-items:center;gap:6px;height:40px;padding:0 13px;border-radius:14px;
+    background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border:1px solid var(--line);font-weight:900;font-size:17px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  .pill .ico{font-size:17px}
+  .pill small{font-size:12px;color:rgba(220,232,255,.7);font-weight:800}
+  .pill.score{color:var(--gold);text-shadow:0 0 10px rgba(255,209,102,.5)}
+  .spacer{flex:1}
+  .pop{animation:pop .3s ease}
+  @keyframes pop{50%{transform:scale(1.18)}}
+
+  .icon-btn{pointer-events:auto;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
+    background:var(--glass);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);color:var(--gold)}
+  .icon-btn svg{width:20px;height:20px}
+  .icon-btn:active{transform:scale(.92)}
+  #btnSound{position:fixed;z-index:20;top:calc(var(--st) + 10px);right:10px}
+  #btnPause{margin-right:50px}
+
+  .shield{margin:10px auto 0;width:max-content;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:14px;
+    background:rgba(20,56,92,.58);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    border:1px solid rgba(160,230,255,.78);box-shadow:0 0 18px rgba(120,210,255,.45);
+    color:#dff6ff;font-weight:900;font-size:13px;opacity:0;transform:translateY(-6px) scale(.95);transition:opacity .25s, transform .25s}
+  .shield.on{opacity:1;transform:none}
+  .shield .dot{width:8px;height:8px;border-radius:50%;background:#9fe7ff;box-shadow:0 0 10px #9fe7ff;animation:blink 1.4s infinite}
+  .snow-warn{margin:8px auto 0;width:max-content;padding:6px 14px;border-radius:12px;font-weight:900;font-size:13px;
+    background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.55);color:#fff;opacity:0;transition:opacity .25s}
+  .snow-warn.on{opacity:1}
+
+  /* ---------- Onboarding ---------- */
+  #onboard{position:fixed;inset:0;z-index:7;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    padding-top:16vh;opacity:0;transition:opacity .45s ease}
+  #onboard.on{opacity:1}
+  .ob-row{display:flex;gap:14px;align-items:center}
+  .ob-pill{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px;border-radius:18px;
+    background:rgba(11,19,43,.58);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border:1px solid rgba(255,209,102,.48);box-shadow:0 8px 26px rgba(0,0,0,.35);color:#eef6ff;font-size:12px;font-weight:800;min-width:128px}
+  .ob-ico{display:flex;align-items:center;justify-content:center;height:30px;color:var(--gold)}
+  .ob-swipe{animation:obSwipe 1.4s ease-in-out infinite}
+  .ob-jump{animation:obJump 1.2s ease-in-out infinite}
+  @keyframes obSwipe{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
+  @keyframes obJump{0%,100%{transform:translateY(4px)}50%{transform:translateY(-6px)}}
+
+  #btnJump{position:fixed;z-index:6;left:50%;bottom:calc(var(--sb) + 22px);transform:translateX(-50%);
+    width:78px;height:78px;border-radius:50%;display:none;place-items:center;
+    background:radial-gradient(circle at 50% 35%,rgba(255,209,102,.28),rgba(14,24,50,.6));
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:2px solid var(--line);
+    box-shadow:0 0 22px rgba(255,209,102,.35);color:var(--gold);font-weight:900;font-size:13px;flex-direction:column}
+  #btnJump svg{width:30px;height:30px;margin-bottom:-2px}
+  #btnJump:active{transform:translateX(-50%) scale(.92)}
+  @media (pointer:coarse){ body.playing #btnJump{display:grid} }
+
+  /* ---------- Game over ---------- */
+  .over-title{font-family:'Lobster',cursive;font-size:38px;color:var(--gold);text-shadow:0 0 14px rgba(255,209,102,.6);margin:4px 0 2px}
+  .cause{font-weight:800;color:rgba(230,240,255,.8);margin-bottom:16px;font-size:15px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .stat{padding:12px 8px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+  .stat span{display:block;font-size:12px;color:rgba(220,232,255,.65);font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+  .stat b{display:block;font-size:24px;font-weight:900;margin-top:2px}
+  .stat.big{grid-column:1 / -1;background:rgba(255,209,102,.1);border-color:rgba(255,209,102,.45)}
+  .stat.big b{font-size:42px;color:var(--gold);text-shadow:0 0 16px rgba(255,209,102,.55)}
+  .record{display:none;margin:-6px auto 14px;width:max-content;padding:6px 14px;border-radius:999px;font-weight:800;font-size:13px;color:#0e2a1e;
+    background:linear-gradient(90deg,#dcebc9,#a9cb95);box-shadow:0 0 16px rgba(179,211,160,.25);animation:pop .6s ease infinite alternate}
+  .record.on{display:block}
+
+  .leader-tabs{display:flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:14px;background:rgba(10,10,10,.3)}
+  .leader-tabs button{flex:1;min-width:0;padding:9px 6px;border:0;border-radius:10px;background:transparent;color:rgba(243,238,220,.62);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .leader-tabs button.on{background:rgba(179,211,160,.18);color:#dcebc9}
+  .leader-list{list-style:none;padding:0;margin:0;max-height:min(42vh,320px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left}
+  .leader-list li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px solid rgba(243,238,220,.09);font-size:14px}
+  .leader-list li.me{background:rgba(179,211,160,.1);border-radius:10px;color:#dcebc9}
+  .leader-rank{color:var(--gold);font-weight:800}.leader-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.leader-score{font-weight:800;color:#f3eedc}
+  .leader-note{min-height:20px;margin:0 0 8px;color:rgba(243,238,220,.62);font-size:12px;line-height:1.4}
+  .leader-card{padding:24px 18px 18px;max-height:calc(100dvh - var(--st) - var(--sb) - 24px);display:flex;flex-direction:column}
+  .leader-card .over-title{font-size:28px;margin:0 0 12px}
+  .leader-card .btn-link{margin-top:8px}
+
+  #toast{position:fixed;z-index:30;left:50%;bottom:calc(var(--sb) + 120px);transform:translate(-50%,20px);opacity:0;
+    padding:12px 18px;border-radius:16px;background:rgba(14,24,50,.85);border:1px solid var(--line);font-weight:800;font-size:14px;
+    max-width:86vw;text-align:center;transition:opacity .3s, transform .3s;pointer-events:none}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <canvas id="frost"></canvas>
+  <div class="vignette"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-row">
+      <div class="pill"><span class="ico">🎁</span><b id="hudGifts">0</b></div>
+      <div class="pill"><b id="hudDist">0</b><small>м</small></div>
+      <div class="pill score">★ <b id="hudScore">0</b></div>
+      <div class="spacer"></div>
+      <button id="btnPause" class="btn icon-btn" aria-label="Пауза">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+      </button>
+    </div>
+    <div id="shieldBar" class="shield"><i class="dot"></i><span>❄ Морозный щит (1 удар)</span></div>
+    <div id="snowWarn" class="snow-warn">❄ Налип снег! Проедь мимо фонаря</div>
+  </div>
+
+  <!-- Onboarding (3s on first run) -->
+  <div id="onboard" aria-hidden="true">
+    <div class="ob-row">
+      <div class="ob-pill">
+        <div class="ob-ico ob-swipe">
+          <svg width="44" height="24" viewBox="0 0 44 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6l-6 6 6 6"/><path d="M32 6l6 6-6 6"/><circle cx="22" cy="12" r="3.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <span>Свайп ← →</span>
+      </div>
+      <div class="ob-pill">
+        <div class="ob-ico ob-jump">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 14l6-6 6 6"/><path d="M14 8v13"/>
+          </svg>
+        </div>
+        <span>Тап / вверх — прыжок</span>
+      </div>
+    </div>
+  </div>
+
+  <button id="btnSound" class="btn icon-btn" aria-label="Звук"></button>
+
+  <button id="btnJump" class="btn" aria-label="Прыжок">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>
+    прыжок
+  </button>
+
+  <!-- Start -->
+  <section id="menu" class="screen">
+    <div class="card">
+      <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 class="title">Щелкунчик</h1>
+      <div class="subtitle">Снежный экспресс</div>
+      <p class="story">Рождественская ночь! Помоги Щелкунчику домчать подарки для Тайного Санты и обхитри мышей Мышиного короля.</p>
+      <div class="best">🏆 Рекорд: <span id="menuBest">0</span></div>
+      <button id="btnStart" class="btn btn-main">Поехали!</button>
+      <button id="btnLeadersMenu" class="btn btn-sec">🏆 Таблица рекордов</button>
+      <div class="hint">
+        <b>Свайп / удержание</b> слева-справа — поворот<br>
+        <b>Свайп вверх</b> или кнопка — прыжок<br>
+        На ПК: <b>← →</b> и <b>↑ / пробел</b>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen hidden">
+    <div class="card">
+      <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="over-title">Пауза</div>
+      <div class="cause">Щелкунчик пьёт горячий какао ☕</div>
+      <button id="btnResume" class="btn btn-main">Дальше!</button>
+      <button id="btnToMenu1" class="btn btn-link">В меню</button>
+    </div>
+  </section>
+
+  <!-- Game over -->
+  <section id="over" class="screen hidden">
+    <div class="card">
+      <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="over-title">Ой-ой!</div>
+      <div id="overCause" class="cause">Мышиный король победил!</div>
+      <div id="newRecord" class="record">✨ Новый рекорд! ✨</div>
+      <div class="stats">
+        <div class="stat big"><span>Счёт</span><b id="overScore">0</b></div>
+        <div class="stat"><span>Подарки</span><b id="overGifts">0</b></div>
+        <div class="stat"><span>Дистанция</span><b id="overDist">0 м</b></div>
+        <div class="stat" style="grid-column:1/-1"><span>Лучший рекорд</span><b id="overBest">0</b></div>
+      </div>
+      <button id="btnRestart" class="btn btn-main">Сыграть ещё</button>
+      <button id="btnLeadersOver" class="btn btn-sec">🏆 Таблица рекордов</button>
+      <button id="btnSend" class="btn btn-sec">📨 Поделиться рекордом</button>
+      <button id="btnToMenu2" class="btn btn-link">В меню</button>
+    </div>
+  </section>
+
+  <section id="leaders" class="screen hidden" aria-label="Таблица рекордов">
+    <div class="card leader-card">
+      <div class="over-title">Рекорды</div>
+      <div class="leader-tabs"><button id="leaderGroupTab" class="on" type="button">Моя группа</button><button id="leaderGlobalTab" type="button">Все игроки</button></div>
+      <p id="leaderNote" class="leader-note" aria-live="polite">Загружаем рекорды…</p>
+      <ol id="leaderRows" class="leader-list"></ol>
+      <button id="btnLeaderClose" class="btn btn-link" type="button">Назад</button>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
+
