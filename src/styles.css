@@ -1,13 +1,16 @@
 :root{--bg:#0e2a1e;--line:#2c5c45;--ivory:#f3eedc;--red:#d6402f;--black:#0a0a0a;--white:#fff;--mut:#9fbba9;--g:#5fb67f;
 box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-html,body{height:100%;background:var(--black);color:var(--ivory)}
+html,body,#root{width:100%;height:100%;background:var(--black);color:var(--ivory)}
 body{display:flex;justify-content:center;align-items:center;overflow:hidden}
-.app{position:relative;display:flex;flex-direction:column;background:var(--bg);width:min(100vw,calc(100dvh*9/16));height:min(100dvh,calc(100vw*16/9));overflow:hidden}
+.app{position:relative;display:flex;flex-direction:column;background:var(--bg);width:min(100vw,calc(100svh*9/16));height:min(100svh,calc(100vw*16/9));overflow:hidden}
 @media(min-width:560px){.app{border-radius:16px}}
-/* On phones keep the app edge to edge: keyboard height changes must not
-   feed back into the 9:16 width calculation above. */
-@media(max-width:559px){.app{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}}
+/* Touch devices use the full stable viewport. The 9:16 desktop frame used to
+   recalculate its width when iOS resized the viewport for the keyboard. */
+@media(max-width:559px),(hover:none) and (pointer:coarse) and (max-height:650px){
+  body{display:block}
+  .app{width:100%;height:100vh;height:100svh;max-width:none;max-height:none;border-radius:0}
+}
 .view{flex:1;overflow-y:auto;position:relative;z-index:1;padding:12px 14px 112px;font-size:15px}
 .view::-webkit-scrollbar{display:none}.app{letter-spacing:-.045em;word-spacing:-.06em}.app *{font-weight:400!important}
 h1{font-size:32px;line-height:1.05;font-weight:600;letter-spacing:-.05em;color:var(--white)}
@@ -105,11 +108,11 @@ input:focus-visible,textarea:focus-visible,.btn:focus-visible,.tab:focus-visible
 .nav.round-nav{border-radius:38px;padding:6px;background:rgba(8,20,14,.68);isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none;overflow:visible}
 .round-nav .tab{position:relative;z-index:1;border-radius:30px;transform:scale(var(--magnify,1));transition:transform .32s cubic-bezier(.22,.8,.3,1),color .25s;transform-origin:50% 55%;-webkit-tap-highlight-color:transparent}
 .round-nav .tab.on{background:none;color:var(--ivory)}.round-nav .tab.on svg{color:inherit}
-.round-nav .nav-pill{position:absolute;z-index:0;left:6px;top:6px;bottom:6px;width:calc((100% - 12px)/6);border-radius:30px;background:rgba(233,196,106,.16);box-shadow:inset 0 1px 1px rgba(255,255,255,.18);transform:translateX(calc(var(--tab)*100%));transition:transform .28s cubic-bezier(.22,1.1,.35,1),background .2s}
+.round-nav .nav-pill{position:absolute;z-index:0;left:6px;top:6px;bottom:6px;width:calc((100% - 12px)/5);border-radius:30px;background:rgba(233,196,106,.16);box-shadow:inset 0 1px 1px rgba(255,255,255,.18);transform:translateX(calc(var(--tab)*100%));transition:transform .28s cubic-bezier(.22,1.1,.35,1),background .2s}
 .round-nav.holding .nav-pill{background:rgba(233,196,106,.25)}
 .round-nav .tab.pressed{color:#f3eedc}
 .round-nav .lens-filter{position:absolute;pointer-events:none}
-.round-nav .nav-lens{position:absolute;z-index:0;pointer-events:none;left:6px;top:5px;bottom:5px;width:calc((100% - 12px)/6);border-radius:30px;opacity:.65;transform:translateX(calc(var(--lens)*100%));background:rgba(243,248,255,.055);box-shadow:inset 0 1px 1px rgba(255,255,255,.19),inset 0 -1px 2px rgba(180,214,236,.09),0 2px 8px rgba(0,0,0,.08);transition:transform .26s cubic-bezier(.22,.8,.3,1),opacity .35s,scale .35s;scale:1}
+.round-nav .nav-lens{position:absolute;z-index:0;pointer-events:none;left:6px;top:5px;bottom:5px;width:calc((100% - 12px)/5);border-radius:30px;opacity:.65;transform:translateX(calc(var(--lens)*100%));background:rgba(243,248,255,.055);box-shadow:inset 0 1px 1px rgba(255,255,255,.19),inset 0 -1px 2px rgba(180,214,236,.09),0 2px 8px rgba(0,0,0,.08);transition:transform .26s cubic-bezier(.22,.8,.3,1),opacity .35s,scale .35s;scale:1}
 .round-nav.holding .nav-lens{opacity:1;scale:1.075;background:rgba(243,248,255,.085);box-shadow:inset 0 1px 2px rgba(255,255,255,.32),inset 0 -1px 3px rgba(151,205,244,.18),0 3px 10px rgba(0,0,0,.12)}
 .round-nav.holding .nav-lens::after{padding:1.5px;opacity:1;filter:saturate(1.6);box-shadow:inset 2px 0 5px rgba(153,213,255,.12),inset -2px 0 5px rgba(224,158,247,.12)}
 .round-nav .nav-lens::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;background:conic-gradient(from 35deg,rgba(130,204,255,.18),rgba(220,151,255,.13),transparent 30%,rgba(113,233,210,.16),transparent 65%,rgba(186,168,255,.18),rgba(130,204,255,.18));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}

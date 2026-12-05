@@ -105,6 +105,7 @@ function Storm() {
 
 export default function App() {
   const [tab, setTab] = useState(0)
+  const [gameOpen, setGameOpen] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(() => { try { return localStorage.getItem('gnome-reduce-motion') === 'true' } catch { return false } })
   // tick: каждая перерисовка пересобирает содержимое экрана заново (как innerHTML в оригинале)
   const [tick, setTick] = useState(0)
@@ -122,6 +123,12 @@ export default function App() {
   const mi = useRef(null)
 
   useEffect(() => initGlass(vRef.current), [])
+  useEffect(() => {
+    if (!gameOpen) return
+    const closeOnEscape = e => { if (e.key === 'Escape') setGameOpen(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [gameOpen])
   useLayoutEffect(() => {
     glassify()
   }, [tick])
@@ -172,7 +179,7 @@ export default function App() {
     if (e.target.closest('.onboarding,input,textarea,select')) return
     const dX = e.changedTouches[0].clientX - touch.current.x
     const dY = e.changedTouches[0].clientY - touch.current.y
-    if (tab !== 4 && Math.abs(dX) > 70 && Math.abs(dY) < 40) goTab(Math.max(0, Math.min(TABS.length - 1, tab + (dX < 0 ? 1 : -1))))
+    if (!gameOpen && Math.abs(dX) > 70 && Math.abs(dY) < 40) goTab(Math.max(0, Math.min(TABS.length - 1, tab + (dX < 0 ? 1 : -1))))
   }
 
 
@@ -185,14 +192,15 @@ export default function App() {
         </filter>
       </svg>
       <svg id="gf" width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" />
-      <div className={'app' + (reduceMotion ? ' reduce-motion' : '')}>
-        <Snow />
-        <Garland />
-        <main className={'view' + (go ? ' go' : '') + (tab === 4 ? ' game-view' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <Exchange onHome={() => goTab(0)} tab={tab} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
+      <div className={'app' + (reduceMotion ? ' reduce-motion' : '') + (gameOpen ? ' game-open' : '')}>
+        {!gameOpen && <Snow />}
+        {!gameOpen && <Garland />}
+        <main className={'view' + (go ? ' go' : '') + (gameOpen ? ' game-view' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
         </main>
-        <BottomNav tab={tab} onChange={goTab} />
-        <Garland bottom />
+        {!gameOpen && <BottomNav tab={tab} onChange={goTab} />}
+        {!gameOpen && <button type="button" className="game-launcher" aria-label="Открыть игру Щелкунчик" title="Открыть игру" onClick={() => setGameOpen(true)}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 17h14a5 5 0 0 1 4.7 6.8l-.6 1.5a2.8 2.8 0 0 1-4.5.9l-3.1-2.8h-7l-3.1 2.8a2.8 2.8 0 0 1-4.5-.9l-.6-1.5A5 5 0 0 1 9 17Z"/><path d="M11 19v6M8 22h6M22 21h.1M25 24h.1"/></svg></button>}
+        {!gameOpen && <Garland bottom />}
         {storms.map((id) => <Storm key={id} />)}
         {toasts.map((t) => (
           <div
