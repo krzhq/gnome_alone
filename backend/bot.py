@@ -64,6 +64,12 @@ async def configure_webhook():
             try:
                 for method, payload in [
                     ('setChatMenuButton', {'menu_button': {'type': 'web_app', 'text': 'Gnome Alone', 'web_app': {'url': app_url}}}),
+                    ('setMyCommands', {'commands': [
+                        {'command': 'bind', 'description': 'Привязать группу по коду'},
+                        {'command': 'stats', 'description': 'Статистика Тайного Санты'},
+                        {'command': 'unbind', 'description': 'Отвязать группу'},
+                        {'command': 'help', 'description': 'Помощь по командам'},
+                    ]}),
                     ('setWebhook', {'url': webhook_url, 'secret_token': secret,
                                     'allowed_updates': ['message'], 'max_connections': 4,
                                     'drop_pending_updates': False}),
@@ -96,6 +102,14 @@ async def main():
         result = await client.post(base + 'setChatMenuButton', json={'menu_button': {'type': 'web_app', 'text': 'Gnome Alone', 'web_app': {'url': app_url}}})
         if not result.is_success or not result.json().get('ok'):
             raise RuntimeError('Cannot configure bot menu')
+        result = await client.post(base + 'setMyCommands', json={'commands': [
+            {'command': 'bind', 'description': 'Привязать группу по коду'},
+            {'command': 'stats', 'description': 'Статистика Тайного Санты'},
+            {'command': 'unbind', 'description': 'Отвязать группу'},
+            {'command': 'help', 'description': 'Помощь по командам'},
+        ]})
+        if not result.is_success or not result.json().get('ok'):
+            raise RuntimeError('Cannot configure bot commands')
         offset = 0
         while True:
             try:
@@ -108,7 +122,8 @@ async def main():
                     continue
                 for update in data.get('result', []):
                     offset = update['update_id'] + 1
-                    reply = start_reply(update, app_url)
+                    from backend.main import telegram_command_reply
+                    reply = start_reply(update, app_url) or telegram_command_reply(update)
                     if reply:
                         reply.pop('method')
                         await client.post(base + 'sendMessage', json=reply)

@@ -105,6 +105,7 @@ function Storm() {
 
 export default function App() {
   const [tab, setTab] = useState(0)
+  const [reduceMotion, setReduceMotion] = useState(() => { try { return localStorage.getItem('gnome-reduce-motion') === 'true' } catch { return false } })
   // tick: каждая перерисовка пересобирает содержимое экрана заново (как innerHTML в оригинале)
   const [tick, setTick] = useState(0)
   const [go, setGo] = useState(false)
@@ -145,7 +146,7 @@ export default function App() {
   }
 
   const storm = () => {
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return
+    if (reduceMotion || matchMedia('(prefers-reduced-motion:reduce)').matches) return
     const id = ++nid.current
     setStorms((a) => [...a, id])
     setTimeout(() => setStorms((a) => a.filter((x) => x !== id)), 2100)
@@ -159,7 +160,7 @@ export default function App() {
     setDx(d * 44)
     setGo(true)
     setTick((x) => x + 1)
-    storm()
+    if (t !== 4) storm()
     try {
       window.Telegram.WebApp.HapticFeedback.selectionChanged()
     } catch (x) {}
@@ -171,7 +172,7 @@ export default function App() {
     if (e.target.closest('.onboarding,input,textarea,select')) return
     const dX = e.changedTouches[0].clientX - touch.current.x
     const dY = e.changedTouches[0].clientY - touch.current.y
-    if (Math.abs(dX) > 70 && Math.abs(dY) < 40) goTab(Math.max(0, Math.min(4, tab + (dX < 0 ? 1 : -1))))
+    if (tab !== 4 && Math.abs(dX) > 70 && Math.abs(dY) < 40) goTab(Math.max(0, Math.min(TABS.length - 1, tab + (dX < 0 ? 1 : -1))))
   }
 
 
@@ -184,11 +185,11 @@ export default function App() {
         </filter>
       </svg>
       <svg id="gf" width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" />
-      <div className="app">
+      <div className={'app' + (reduceMotion ? ' reduce-motion' : '')}>
         <Snow />
         <Garland />
-        <main className={'view' + (go ? ' go' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <Exchange onHome={() => goTab(0)} tab={tab} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} />
+        <main className={'view' + (go ? ' go' : '') + (tab === 4 ? ' game-view' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+          <Exchange onHome={() => goTab(0)} tab={tab} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
         </main>
         <BottomNav tab={tab} onChange={goTab} />
         <Garland bottom />

@@ -16,7 +16,7 @@ export default function BottomNav({ tab, onChange }) {
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
   function coordinate(e) {
     const r = nav.current.getBoundingClientRect()
-    return Math.max(0, Math.min(4, (e.clientX - r.left - 6) / ((r.width - 12) / 5) - .5))
+    return Math.max(0, Math.min(TABS.length - 1, (e.clientX - r.left - 6) / ((r.width - 12) / TABS.length) - .5))
   }
   function move(e) { if (pointer.current === e.pointerId) aim(coordinate(e)) }
   function finish(e, commit) {

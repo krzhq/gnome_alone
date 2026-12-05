@@ -6,7 +6,7 @@ import time
 import os
 from html import unescape
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, unquote, urlencode
 
 import httpx
 
@@ -254,7 +254,10 @@ async def import_product(value, market=''):
             result['fetched_at'] = int(time.time())
     except (httpx.HTTPError, ProductError, ValueError, TypeError, KeyError):
         from backend.product_browser import browser_product
-        result = await browser_product(url, market)
+        try:
+            result = await browser_product(url, market)
+        except ImportError:
+            raise ProductError('Для загрузки динамической карточки установите браузерный fallback согласно README.') from None
     if len(_cache) >= 256:
         _cache.clear()
     _cache[key] = time.monotonic() + 900, result
@@ -267,8 +270,40 @@ async def resolve_product(value, market=''):
         market = ''
     if re.fullmatch(r'\d{4,14}', value.strip()) and not market:
         raise ProductError('Артикул из какого магазина? Выберите Wildberries или Ozon.')
+    url, market = normalize(value, market)
+    query = product_query_from_url(url, market)
+    original_error = None
     try:
-        async with asyncio.timeout(30):
+        async with asyncio.timeout(45):
             return await import_product(value, market)
     except TimeoutError:
-        raise ProductError('Магазин не ответил вовремя. Попробуйте позже или добавьте товар вручную.')
+        original_error = ProductError('Магазин не ответил вовремя. Попробуйте позже или добавьте товар вручную.')
+    except ProductError as error:
+        original_error = error
+    if not query:
+        raise original_error
+    try:
+        from backend.product_browser import search_product
+        async with asyncio.timeout(16):
+            return await search_product(query, market)
+    except (ProductError, httpx.HTTPError, TimeoutError, ImportError):
+        raise original_error
+
+
+def product_query_from_url(url, market):
+    """Recover a useful search phrase only from a descriptive product URL slug."""
+    path = unquote(urlsplit(url).path)
+    slug = path.rstrip('/').split('/')[-1]
+    if market == 'kaspi' and '/shop/p/' in path:
+        slug = re.sub(r'-\d{5,}$', '', slug)
+    elif market == 'ozon' and '/product/' in path:
+        slug = re.sub(r'-\d{5,}$', '', slug)
+    elif market == 'wb':
+        article = re.search(r'/catalog/(\d+)', path)
+        return article.group(1) if article else ''  # WB links usually contain only the article number.
+    else:
+        return ''
+    slug = re.sub(r'\.(?:html?|aspx?)$', '', slug, flags=re.I)
+    words = re.findall(r'[a-zа-яё]{2,}|\d{2,}', slug.lower().replace('_', '-'))
+    words = [word for word in words if word not in {'product', 'товар', 'shop', 'kaspi', 'ozon'}]
+    return ' '.join(words)[:120]

@@ -92,6 +92,7 @@ Telegram supplies verified identity; the application maintains its own users and
 | gift_deliveries | Gift title/photo, character snapshot and opened state |
 | draw_states | Setup-complete gate and persistent draw error for organizer notification |
 | draw_runtime | Current draw version and actual performed timestamp (no user-facing history) |
+| game_scores | Personal best records for the current group and the global game leaderboard |
 
 The deer burst randomly chooses four phrases from GNOME, GIFT, XMAS, HOHO, HAPPY NEW YEAR, ON MY WAY, SANTA CLAUS, DEDMOROZ, DEER, JINGLE BELLS, LET IT SNOW and MAGIC DELIVERY. Coordinates start at the actual deer button centre. Measured text widths constrain endpoints to the progress block; text stays on its own visible layer and fades out before removal.
 

@@ -48,7 +48,8 @@ export const IC = {
   p: ['.II.II.', 'I..I..I', 'IIIIIII', 'III.III', 'IIIIIII', 'III.III', 'IIIIIII'],
   c: ['IIIIIII', 'I.....I', 'I.I.I.I', 'I.....I', 'IIIIIII', '..II...', '...I...'],
   u: ['..III..', '.IIIII.', '.IIIII.', '..III..', '.IIIII.', 'IIIIIII', 'IIIIIII'],
+  x: ['.I...I.', '.I...I.', 'IIIIIII', '.IIIII.', '..III..', '.I...I.', 'I.....I'],
 }
 
-export const TABS = [['g', 'Группа'], ['w', 'Вишлист'], ['p', 'Подарок'], ['c', 'Чат'], ['u', 'Профиль']]
+export const TABS = [['g', 'Группа'], ['w', 'Вишлист'], ['p', 'Подарок'], ['c', 'Чат'], ['x', 'Игра'], ['u', 'Профиль']]
 export const SF = ['..W..', 'W.W.W', '.WWW.', 'W.W.W', '..W..']
