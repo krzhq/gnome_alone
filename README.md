@@ -1,6 +1,10 @@
 ﻿# Gnome Alone
 React + Vite / FastAPI + SQLAlchemy / PostgreSQL.
 
+Private saved profile addresses: [DELIVERY_ADDRESS.md](DELIVERY_ADDRESS.md).
+Run [supabase_delivery_address_migration.sql](supabase_delivery_address_migration.sql)
+before deploying the address feature. Carrier integration is a separate step.
+
 Secret group gift collections and pixel piggy bank:
 [GIFT_FUNDS.md](GIFT_FUNDS.md). Run
 [supabase_gift_funds_migration.sql](supabase_gift_funds_migration.sql) before deploying this feature.

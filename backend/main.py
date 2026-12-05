@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Header
+from fastapi import Depends, FastAPI, HTTPException, Header, Response
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy import create_engine, String, Integer, BigInteger, Text, ForeignKey, UniqueConstraint, select, delete, Uuid, inspect, text, func, or_
 from fastapi.middleware.cors import CORSMiddleware
@@ -71,6 +71,13 @@ class Profile(Base):
     user: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
     username: Mapped[str] = mapped_column(String(64), default='')
     character: Mapped[str] = mapped_column(Text, default=lambda: json.dumps(DEFAULT_CHARACTER))
+
+
+class DeliveryAddress(Base):
+    __tablename__ = 'delivery_addresses'
+    user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    address: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[str] = mapped_column(ISODateTime(), default=lambda: datetime.now(timezone.utc).isoformat())
 
 
 class AuthDeletionJob(Base):
@@ -659,6 +666,33 @@ def me(u=Depends(current), s=Depends(db)):
     return {'id': u.id, 'name': u.name, 'username': p.username if p else '', 'character': character(s, u.id), 'avatar': u.avatar, 'telegram_linked': not u.telegram.startswith(('dev-', 'deleted-')), 'settings': json.loads(u.settings)}
 
 
+class DeliveryAddressIn(BaseModel):
+    model_config = {'extra': 'forbid'}
+    address: str = Field(min_length=8, max_length=1200)
+
+
+@app.get('/api/me/address')
+def own_address(response: Response, u=Depends(current), s=Depends(db)):
+    response.headers['Cache-Control'] = 'no-store'
+    saved = s.get(DeliveryAddress, u.id)
+    return {'address': saved.address if saved else '', 'updated_at': saved.updated_at if saved else None}
+
+
+@app.put('/api/me/address')
+def save_own_address(data: DeliveryAddressIn, response: Response, u=Depends(current), s=Depends(db)):
+    response.headers['Cache-Control'] = 'no-store'
+    value = data.address.replace('\r\n', '\n').strip()
+    if len(value) < 8 or any(ord(c) < 32 and c not in '\n\t' for c in value):
+        raise HTTPException(422, 'Укажите полный адрес доставки: город, улицу, дом и квартиру, если нужна.')
+    saved = s.get(DeliveryAddress, u.id)
+    if not saved:
+        saved = DeliveryAddress(user=u.id)
+        s.add(saved)
+    saved.address, saved.updated_at = value, datetime.now(timezone.utc).isoformat()
+    s.commit()
+    return {'address': saved.address, 'updated_at': saved.updated_at}
+
+
 @app.put('/api/me/character')
 def save_character(data: CharacterIn, u=Depends(current), s=Depends(db)):
     p = s.get(Profile, u.id)
@@ -1182,6 +1216,7 @@ def remove(u=Depends(current), s=Depends(db)):
     s.execute(delete(Login).where(Login.user == u.id))
     s.execute(delete(Notice).where(Notice.user == u.id))
     s.execute(delete(Profile).where(Profile.user == u.id))
+    s.execute(delete(DeliveryAddress).where(DeliveryAddress.user == u.id))
     s.execute(delete(Delivery).where(Delivery.pair.in_(select(Pair.id).where(Pair.giver == u.id))))
     s.execute(delete(Message).where(Message.sender == u.id))
     s.execute(delete(AdventDelivery).where(AdventDelivery.user == u.id))
