@@ -60,6 +60,16 @@ try {
   await db.exec(management)
   assert.equal((await db.query('select * from public.group_removed_members')).rows.length, 1)
   assert.equal((await db.query('select * from public.groups')).rows.length, 1)
+  const fundsMigration = await readFile(new URL('../supabase_gift_funds_migration.sql', import.meta.url), 'utf8')
+  await db.exec(fundsMigration)
+  await db.exec(`
+    insert into public.gift_funds(id,"group",creator,recipient,goal,target_minor,deadline)
+    values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,1,2,'Gift',100000,now()+interval '1 day');
+    insert into public.gift_fund_members(fund,"user") values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1);
+  `)
+  await db.exec(fundsMigration)
+  assert.equal((await db.query('select * from public.gift_funds')).rows.length, 1, 'fund migration preserves existing funds')
+  assert.equal((await db.query('select * from public.users')).rows.length, 2, 'fund migration preserves users')
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${first}';`)
   for (const table of ['profiles', 'users', 'members']) {
     const rows = await db.query(`select * from public.${table}`)
@@ -67,7 +77,7 @@ try {
   }
   await db.exec(`update public.profiles set full_name='Mine' where id='${first}'`)
   await assert.rejects(db.exec(`update public.profiles set telegram_id='200'`), /permission denied/)
-  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates', 'group_removed_members']) {
+  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates', 'group_removed_members', 'gift_funds', 'gift_fund_members']) {
     await assert.rejects(db.exec(`select * from public.${table}`), /permission denied/)
   }
   await db.exec(`reset role; set role anon`)
@@ -79,6 +89,8 @@ try {
   assert.equal((await db.query('select * from public.profiles where id=$1', [second])).rows.length, 0)
   assert.equal((await db.query('select * from public.users where auth_user_id=$1', [second])).rows.length, 0)
   assert.equal((await db.query('select * from public.pairs')).rows.length, 0)
+  assert.equal((await db.query('select * from public.gift_funds')).rows.length, 0)
+  assert.equal((await db.query('select * from public.gift_fund_members')).rows.length, 0)
   console.log('Supabase SQL passed: repeated init, Auth backfill/insert/update/cascade, RLS, identity protection, private pairs/chat.')
 } finally {
   await db.close()

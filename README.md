@@ -1,6 +1,10 @@
 ﻿# Gnome Alone
 React + Vite / FastAPI + SQLAlchemy / PostgreSQL.
 
+Secret group gift collections and pixel piggy bank:
+[GIFT_FUNDS.md](GIFT_FUNDS.md). Run
+[supabase_gift_funds_migration.sql](supabase_gift_funds_migration.sql) before deploying this feature.
+
 Telegram group commands, Advent wishes, migration and game UI changes:
 [CHAT_ADVENT.md](CHAT_ADVENT.md). Existing Supabase projects must run
 [supabase_chat_advent_migration.sql](supabase_chat_advent_migration.sql) before deployment.

@@ -6,6 +6,7 @@ import GiftExperience, { GiftComposer } from './GiftExperience.jsx'
 import GiftSuggestions from './GiftSuggestions.jsx'
 import GroupSwitcher from './GroupSwitcher.jsx'
 import GroupMembers from './GroupMembers.jsx'
+import GiftFunds from './GiftFunds.jsx'
 import Onboarding from './Onboarding.jsx'
 import { Px } from './Px.jsx'
 import { GIFT } from './sprites.js'
@@ -86,7 +87,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
   useEffect(() => {
     if (!gid || chatSetupPending || flow || gameOpen) return
     refresh(gid).catch(e => setError(e.message))
-    const timer = setInterval(() => { if (tab !== 3 && !gameOpen && !document.hidden && !document.querySelector('dialog[open]')) refresh(gid).catch(e => setError(e.message)) }, 15000)
+    const timer = setInterval(() => { if (tab !== 3 && !gameOpen && !document.hidden && !document.querySelector('dialog[open],.fund-wizard')) refresh(gid).catch(e => setError(e.message)) }, 15000)
     return () => clearInterval(timer)
   }, [gid, tab, gameOpen, chatSetupPending, flow])
   useEffect(() => { if (g) setAvoid(g.avoid) }, [g?.id, g?.avoid])
@@ -138,6 +139,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     {error && <div role="alert" className="ban">{error}</div>}
     {!me ? <>{hero('Gnome Alone', 'Вход через Telegram', art)}<p className="sub">{busy ? 'Подключаемся…' : 'Откройте Mini App из вашего бота. Для локальной разработки включите DEV_AUTH в .env.'}</p><button className="btn" onClick={() => location.reload()}>Повторить</button></> : <>
     {groups.length > 0 && <GroupSwitcher groups={groups} selected={gid} onSelect={setGid} onOpen={setFlow} />}
+    {g && (tab === 0 || tab === 2) && <GiftFunds key={g.id} group={g} currentUserId={me.id} recipientMode={tab === 2} />}
     {!g && <div className="card" role="status">Загружаем группу…</div>}
     {g && tab === 0 && <>
       {g.drawn && <div className="ban draw-complete-banner"><span>Жеребьёвка проведена</span><time>{g.drawn_at ? new Date(g.drawn_at).toLocaleString('ru-RU') : ''}</time></div>}

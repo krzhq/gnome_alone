@@ -23,7 +23,14 @@ export function ProductImport({ api, onAdd, busy, run }) {
   const needsStore = isArticle && !['wb', 'ozon'].includes(market)
   return <div className="card product-import"><h2>Из магазина</h2>
     <div className="import-toolbar"><label htmlFor="product-market">Магазин</label><select id="product-market" disabled={busy} value={market} onChange={e => { setMarket(e.target.value); setProduct(null) }}>{[['auto', 'По ссылке автоматически'], ['kaspi', 'Kaspi'], ['wb', 'Wildberries'], ['ozon', 'Ozon']].map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
-    <form onSubmit={e => { e.preventDefault(); if (needsStore) return; run(async () => { setProduct(null); setProduct(await api('/products/import', 'POST', { value, market })) }) }}>
+    <form onSubmit={e => { e.preventDefault(); if (needsStore) return; run(async () => {
+      setProduct(null)
+      try { setProduct(await api('/products/import', 'POST', { value, market })) }
+      catch (error) {
+        error.message = 'К сожалению, продавец ограничил доступ к карточке. Попробуйте ещё раз или добавьте товар вручную.'
+        throw error
+      }
+    }) }}>
       <input required disabled={busy} aria-label="Ссылка или артикул товара" placeholder="Ссылка или артикул товара" value={value} onChange={e => { setValue(e.target.value); setProduct(null) }} />
       {isArticle && <fieldset className="article-store"><legend>Артикул из какого магазина?</legend>{[['wb', 'Wildberries'], ['ozon', 'Ozon']].map(([key, label]) => <label key={key}><input type="radio" name="article-store" checked={market === key} disabled={busy} onChange={() => { setMarket(key); setProduct(null) }} /><span>{label}</span></label>)}</fieldset>}
       <button className="btn iv" disabled={busy || needsStore}>{busy ? 'Загружаем…' : 'Найти товар'}</button>

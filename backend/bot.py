@@ -62,8 +62,8 @@ def start_reply(update, app_url):
     if command != '/start':
         return None
     return {'method': 'sendMessage', 'chat_id': chat['id'],
-            'text': '🎃 Добро пожаловать в Gnome Alone!',
-            'reply_markup': {'inline_keyboard': [[{'text': 'Открыть Тайного Санту', 'web_app': {'url': app_url}}]]}}
+            'text': '🎄 Привет, это Gnome Alone!\nСобирай друзей, загадывай подарки и становись чьим-то Тайным Сантой. Фабрика позаботится о жеребьёвке!',
+            'reply_markup': {'inline_keyboard': [[{'text': 'Открыть фабрику →', 'web_app': {'url': app_url}}]]}}
 
 
 async def configure_webhook():

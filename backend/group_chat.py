@@ -114,10 +114,14 @@ def record_person(s, chat, person, active=True):
         group = s.get(m.Group, link.group) if link else None
         if group and not group.drawn and not s.get(m.RemovedGroupMember, (group.id, user.id)) and not s.scalar(select(m.Member).where(m.Member.group == group.id, m.Member.user == user.id)):
             s.add(m.Member(group=group.id, user=user.id))
+            from backend.funds import invite_new_member
+            invite_new_member(s, group.id, user.id)
     else:
         link = s.get(m.TelegramGroupLink, chat.chat_id)
         group = s.get(m.Group, link.group) if link else None
         if group and not group.drawn and group.owner != user.id:
+            from backend.funds import remove_member_funds
+            remove_member_funds(s, group.id, user.id)
             s.execute(delete(m.Exclusion).where(m.Exclusion.group == group.id, or_(m.Exclusion.a == user.id, m.Exclusion.b == user.id)))
             s.execute(delete(m.Member).where(m.Member.group == group.id, m.Member.user == user.id))
     # Leaving a chat stops Advent; a completed draw never changes silently.
@@ -126,6 +130,8 @@ def record_person(s, chat, person, active=True):
 
 def delete_exchange(s, gid):
     m = models()
+    from backend.funds import remove_group_funds
+    remove_group_funds(s, gid)
     pairs = select(m.Pair.id).where(m.Pair.group == gid)
     s.execute(delete(m.Message).where(m.Message.pair.in_(pairs)))
     s.execute(delete(m.Delivery).where(m.Delivery.pair.in_(pairs)))
@@ -312,6 +318,8 @@ async def handle_update(update):
                 for person in s.scalars(select(m.TelegramChatMember).where(m.TelegramChatMember.chat_id == chat.chat_id, m.TelegramChatMember.active == 1)):
                     if not s.get(m.RemovedGroupMember, (group.id, person.user)) and not s.scalar(select(m.Member).where(m.Member.group == group.id, m.Member.user == person.user)):
                         s.add(m.Member(group=group.id, user=person.user))
+                        from backend.funds import invite_new_member
+                        invite_new_member(s, group.id, person.user)
             n = s.scalar(select(func.count()).select_from(m.Member).where(m.Member.group == group.id))
             return answer(f'🎁 Обмен «{group.name}» готов. Добавлено участников: {n}.\nАвтор первой команды — организатор; откройте Mini App и настройте бюджет и даты.\nМолчавшим участникам достаточно открыть группу кнопкой ниже или один раз написать в этом чате до жеребьёвки. Их профиль и членство создадутся автоматически, без регистрации.', await group_button(group.id))
         if command in ('advent', 'adventoff'):

@@ -8,6 +8,7 @@ import time
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl
+from uuid import uuid4
 
 import httpx
 from dotenv import load_dotenv
@@ -175,6 +176,30 @@ class RemovedGroupMember(Base):
     __tablename__ = 'group_removed_members'
     group: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), primary_key=True)
     user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+
+
+class GiftFund(Base):
+    __tablename__ = 'gift_funds'
+    __table_args__ = (UniqueConstraint('group', 'creator', 'request_key'),)
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4()))
+    request_key: Mapped[str] = mapped_column(Uuid(as_uuid=False), default=lambda: str(uuid4()))
+    group: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), index=True)
+    creator: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    recipient: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    goal: Mapped[str] = mapped_column(String(180))
+    target_minor: Mapped[int] = mapped_column(BigInteger)
+    deadline: Mapped[str] = mapped_column(ISODateTime())
+    created_at: Mapped[str] = mapped_column(ISODateTime(), default=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class GiftFundMember(Base):
+    __tablename__ = 'gift_fund_members'
+    fund: Mapped[str] = mapped_column(ForeignKey('gift_funds.id', ondelete='CASCADE'), primary_key=True)
+    user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    state: Mapped[str] = mapped_column(String(12), default='invited')
+    amount_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    invited_at: Mapped[str] = mapped_column(ISODateTime(), default=lambda: datetime.now(timezone.utc).isoformat())
+    paid_at: Mapped[str | None] = mapped_column(ISODateTime(), nullable=True)
 
 
 class Pair(Base):
@@ -749,6 +774,8 @@ def remove_group_member(gid: int, uid: int, data: GroupManageIn, u=Depends(curre
         raise HTTPException(404, 'Участник уже удалён из группы.')
     if group.drawn and not data.reset_draw:
         raise HTTPException(409, 'Удаление участника требует подтверждения сброса текущей жеребьёвки.')
+    from backend.funds import remove_member_funds
+    remove_member_funds(s, gid, uid)
     reset = bool(group.drawn)
     if reset:
         pair_ids = select(Pair.id).where(Pair.group == gid)
@@ -808,6 +835,8 @@ def join(data: JoinIn, u=Depends(current), s=Depends(db)):
     if g.drawn:
         raise HTTPException(409, 'Жеребьёвка уже прошла')
     s.add(Member(group=g.id, user=u.id))
+    from backend.funds import invite_new_member
+    invite_new_member(s, g.id, u.id)
     s.commit()
     return {'id': g.id}
 
@@ -1147,6 +1176,8 @@ def remove(u=Depends(current), s=Depends(db)):
         s.add(AuthDeletionJob(auth_user_id=u.auth_user_id, telegram=u.telegram))
         u.auth_user_id = None
     # Remove all personal data while retaining the anonymous exchange structure.
+    from backend.funds import remove_account_funds
+    remove_account_funds(s, u.id)
     s.execute(delete(SessionProof).where(SessionProof.token.in_(select(Login.token).where(Login.user == u.id))))
     s.execute(delete(Login).where(Login.user == u.id))
     s.execute(delete(Notice).where(Notice.user == u.id))
@@ -1243,5 +1274,7 @@ def open_delivery(gid: int, data: RoundIn | None = None, u=Depends(current), s=D
 
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+from backend.funds import router as funds_router
+app.include_router(funds_router)
 if Path('dist').is_dir():
     app.mount('/', StaticFiles(directory='dist', html=True), name='frontend')
