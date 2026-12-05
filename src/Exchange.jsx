@@ -5,6 +5,7 @@ import WishlistPanel from './WishlistPanel.jsx'
 import GiftExperience, { GiftComposer } from './GiftExperience.jsx'
 import GiftSuggestions from './GiftSuggestions.jsx'
 import GroupSwitcher from './GroupSwitcher.jsx'
+import GroupMembers from './GroupMembers.jsx'
 import Onboarding from './Onboarding.jsx'
 import ChatGroupSetup from './ChatGroupSetup.jsx'
 import { Px } from './Px.jsx'
@@ -32,6 +33,17 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
     if (busy) return
     setBusy(true); setError('')
     try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+  async function deletedGroup(id) {
+    const remaining = groups.filter(item => item.id !== id)
+    activeGroup.current = remaining[0]?.id || null
+    setG(null); setGroups(remaining); setGid(remaining[0]?.id || null)
+    setFlow(remaining.length ? '' : 'choice'); onHome?.()
+    toast('Группа удалена')
+    try {
+      const list = await api('/groups')
+      setGroups(list); setGid(list[0]?.id || null); setFlow(list.length ? '' : 'choice')
+    } catch (e) { setError(e.message) }
   }
   useEffect(() => {
     let active = true
@@ -120,7 +132,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
       {!g.chat_setup_required && <div className="card row"><div className="stat"><b>{g.budget.toLocaleString()} ₸</b><span>бюджет</span></div><div className="stat"><b>{g.drawn ? (g.drawn_at ? date(g.drawn_at) : 'Проведена') : date(g.draw_at)}</b><span>{g.drawn ? 'жеребьёвка проведена' : 'жеребьёвка'}</span></div><div className="stat"><b>{date(g.gift_at)}</b><span>вручение</span></div></div>}
       <GroupProgress group={g} onRefresh={refresh} />
       {sleigh?.(g.progress.bought, g.progress.total)}
-      <div className="home-game-row"><h2>Участники</h2><button type="button" className="home-game-button" aria-label="Играть в Снежный экспресс" title="Снежный экспресс" onClick={onGameOpen}><Px m={GIFT} s={2} /></button></div><div className="card">{g.members.map((p, i) => <div className="pl" key={p.id}><Character value={p.character} size={42} /><div>{p.name}</div><span className={'chip ' + (p.ready ? 'ok' : '')}>{p.ready ? 'вишлист готов' : 'ждём'}</span></div>)}</div>
+      <GroupMembers key={g.id} group={g} currentUserId={me.id} onChanged={refresh} onDeleted={deletedGroup} gameButton={<button type="button" className="home-game-button" aria-label="Играть в Снежный экспресс" title="Снежный экспресс" onClick={onGameOpen}><Px m={GIFT} s={2} /></button>} />
       <button className="btn iv" onClick={() => run(async () => { await navigator.clipboard.writeText(g.code); toast('Код скопирован') })}>Код: {g.code}</button>
       <button className="btn ol" onClick={() => run(async () => { await navigator.clipboard.writeText(`${location.origin}/?join=${g.code}`); toast('Ссылка скопирована') })}>Скопировать ссылку</button>
       {g.owner && !g.drawn && !g.chat_setup_required && <DrawPanel group={g} onRefresh={refresh} />}

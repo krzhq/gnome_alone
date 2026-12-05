@@ -36,7 +36,7 @@
     -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
     border:1px solid var(--line);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 20px 48px rgba(0,0,0,.38), 0 0 36px rgba(95,182,127,.12)}
-  .card::before,.card::after{content:'❄';position:absolute;color:rgba(200,235,255,.55);font-size:18px;text-shadow:0 0 8px #9fe3ff}
+  .card::before,.card::after{content:'';position:absolute}
   .card::before{left:14px;bottom:10px}.card::after{right:14px;bottom:10px}
 
   .garland{position:absolute;top:-9px;left:22px;right:22px;height:20px;display:flex;justify-content:space-between;pointer-events:none}
@@ -170,16 +170,16 @@
   <!-- HUD -->
   <div id="hud" class="hidden">
     <div class="hud-row">
-      <div class="pill"><span class="ico">🎁</span><b id="hudGifts">0</b></div>
+      <div class="pill"><small>Подарки</small><b id="hudGifts">0</b></div>
       <div class="pill"><b id="hudDist">0</b><small>м</small></div>
-      <div class="pill score">★ <b id="hudScore">0</b></div>
+      <div class="pill score"><small>Очки</small><b id="hudScore">0</b></div>
       <div class="spacer"></div>
       <button id="btnPause" class="btn icon-btn" aria-label="Пауза">
         <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
       </button>
     </div>
-    <div id="shieldBar" class="shield"><i class="dot"></i><span>❄ Морозный щит (1 удар)</span></div>
-    <div id="snowWarn" class="snow-warn">❄ Налип снег! Проедь мимо фонаря</div>
+    <div id="shieldBar" class="shield"><i class="dot"></i><span>Морозный щит (1 удар)</span></div>
+    <div id="snowWarn" class="snow-warn">Налип снег! Проедь мимо фонаря</div>
   </div>
 
   <!-- Onboarding (3s on first run) -->
@@ -218,9 +218,9 @@
       <div class="arcade-label">FACTORY ARCADE</div><h1 class="title">Щелкунчик</h1>
       <div class="subtitle">Снежный экспресс</div>
       <p class="story">Рождественская ночь! Помоги Щелкунчику домчать подарки для Тайного Санты и обхитри мышей Мышиного короля.</p>
-      <div class="best">🏆 Рекорд: <span id="menuBest">0</span></div>
+      <div class="best">Рекорд: <span id="menuBest">0</span></div>
       <button id="btnStart" class="btn btn-main">Поехали!</button>
-      <button id="btnLeadersMenu" class="btn btn-sec">🏆 Таблица рекордов</button>
+      <button id="btnLeadersMenu" class="btn btn-sec">Таблица рекордов</button>
       <div class="hint">
         <b>Свайп / удержание</b> слева-справа — поворот<br>
         <b>Свайп вверх</b> или кнопка — прыжок<br>
@@ -234,7 +234,7 @@
     <div class="card">
       <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="over-title">Пауза</div>
-      <div class="cause">Щелкунчик пьёт горячий какао ☕</div>
+      <div class="cause">Щелкунчик пьёт горячий какао</div>
       <button id="btnResume" class="btn btn-main">Дальше!</button>
       <button id="btnToMenu1" class="btn btn-link">В меню</button>
     </div>
@@ -246,7 +246,7 @@
       <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="over-title">Ой-ой!</div>
       <div id="overCause" class="cause">Мышиный король победил!</div>
-      <div id="newRecord" class="record">✨ Новый рекорд! ✨</div>
+      <div id="newRecord" class="record">Новый рекорд!</div>
       <div class="stats">
         <div class="stat big"><span>Счёт</span><b id="overScore">0</b></div>
         <div class="stat"><span>Подарки</span><b id="overGifts">0</b></div>
@@ -254,8 +254,8 @@
         <div class="stat" style="grid-column:1/-1"><span>Лучший рекорд</span><b id="overBest">0</b></div>
       </div>
       <button id="btnRestart" class="btn btn-main">Сыграть ещё</button>
-      <button id="btnLeadersOver" class="btn btn-sec">🏆 Таблица рекордов</button>
-      <button id="btnSend" class="btn btn-sec">📨 Поделиться рекордом</button>
+      <button id="btnLeadersOver" class="btn btn-sec">Таблица рекордов</button>
+      <button id="btnSend" class="btn btn-sec">Поделиться рекордом</button>
       <button id="btnToMenu2" class="btn btn-link">В меню</button>
     </div>
   </section>

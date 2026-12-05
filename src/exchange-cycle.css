@@ -26,3 +26,19 @@
 .chat-group-setup h2{margin:0}
 .chat-group-setup label{display:grid;gap:2px;color:var(--mut);font-size:13px}
 .chat-group-setup input{min-width:0;margin-top:4px;color:var(--ivory)}
+.group-member-tools{display:flex;align-items:center;gap:7px}
+.group-manage-toggle{display:grid;place-items:center;width:38px;height:38px;padding:9px;border-radius:11px;border:1px solid #f3eedc18;background:#f3eedc08;color:var(--mut);cursor:pointer;transition:background .18s,color .18s,transform .18s}
+.group-manage-toggle svg{width:20px;height:20px;fill:currentColor}
+.group-manage-toggle.active{background:#f3eedc17;color:var(--ivory)}
+.group-manage-toggle.active svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.group-manage-toggle:active{transform:scale(.94)}
+.group-manage-toggle:focus-visible,.member-remove:focus-visible{outline:2px solid var(--ivory);outline-offset:3px}
+.group-members .pl{min-width:0}.member-display-name{flex:1;min-width:0;overflow-wrap:anywhere}.group-members .chip{flex:none;font-size:11px}
+.member-remove{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid #ee766b40;border-radius:50%;padding:4px;background:#d6402f20;color:#f98d81;cursor:pointer;animation:member-tool-in .2s ease-out}
+.member-remove svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.delete-exchange.btn{display:flex;justify-content:center;align-items:center;gap:9px;color:#f19487;border:1px solid #d6402f30;margin-top:10px;animation:member-tool-in .2s ease-out}
+.delete-exchange svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.group-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.group-confirm-actions .btn{margin:0}
+.member-reset-warning{margin-top:14px;padding:12px;border-radius:12px;background:#d6402f13;border:1px solid #d6402f30;color:#f0b8a9;font-size:13px;line-height:1.6}
+@keyframes member-tool-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.member-remove,.delete-exchange.btn{animation:none}}

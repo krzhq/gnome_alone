@@ -54,6 +54,12 @@ try {
   `)
   await db.exec(migration)
   assert.equal((await db.query('select * from public.advent_deliveries')).rows.length, 1, 'rerun preserves scheduled wishes')
+  const management = await readFile(new URL('../supabase_group_management_migration.sql', import.meta.url), 'utf8')
+  await db.exec(management)
+  await db.exec(`insert into public.group_removed_members("group","user") values (1,2)`)
+  await db.exec(management)
+  assert.equal((await db.query('select * from public.group_removed_members')).rows.length, 1)
+  assert.equal((await db.query('select * from public.groups')).rows.length, 1)
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${first}';`)
   for (const table of ['profiles', 'users', 'members']) {
     const rows = await db.query(`select * from public.${table}`)
@@ -61,7 +67,7 @@ try {
   }
   await db.exec(`update public.profiles set full_name='Mine' where id='${first}'`)
   await assert.rejects(db.exec(`update public.profiles set telegram_id='200'`), /permission denied/)
-  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates']) {
+  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates', 'group_removed_members']) {
     await assert.rejects(db.exec(`select * from public.${table}`), /permission denied/)
   }
   await db.exec(`reset role; set role anon`)

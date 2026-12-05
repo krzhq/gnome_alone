@@ -2027,7 +2027,7 @@ function renderLeaderboard() {
     if (entry.is_me) li.classList.add('me');
     const rank = document.createElement('span'); rank.className = 'leader-rank'; rank.textContent = `${entry.rank}.`;
     const name = document.createElement('span'); name.className = 'leader-name'; name.textContent = entry.is_me ? `${entry.name} · ты` : entry.name;
-    const score = document.createElement('span'); score.className = 'leader-score'; score.textContent = `${entry.score} ★`;
+    const score = document.createElement('span'); score.className = 'leader-score'; score.textContent = entry.score.toLocaleString('ru-RU');
     li.append(rank, name, score); ui.leaderRows.append(li);
   }
 }
@@ -2156,7 +2156,7 @@ async function sendScore() {
   const payload = { score: S.score, best: S.best, gifts: S.gifts, distance: Math.floor(S.dist) };
   Sound.click();
   if (!tg || !tg.initData) {
-    toast(`Рекорд: ${S.best} ★ — откройте игру в Telegram, чтобы поделиться 🎄`);
+    toast(`Рекорд: ${S.best} — откройте игру в Telegram, чтобы поделиться`);
     return;
   }
   ui.sendBtn.disabled = true;
@@ -2167,12 +2167,12 @@ async function sendScore() {
       body: JSON.stringify({ ...payload, initData: tg.initData }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    toast('Рекорд отправлен в Telegram! 🎁');
+    toast('Рекорд отправлен в Telegram!');
     haptic('success');
   } catch (err) {
     try {
       tg.sendData(JSON.stringify(payload));
-      toast('Рекорд отправлен! 🎁');
+      toast('Рекорд отправлен!');
       haptic('success');
     } catch (e2) {
       toast('Не удалось отправить счёт. Попробуйте позже');

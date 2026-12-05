@@ -171,6 +171,12 @@ class Member(Base):
     avoid: Mapped[str] = mapped_column(Text, default='')
 
 
+class RemovedGroupMember(Base):
+    __tablename__ = 'group_removed_members'
+    group: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), primary_key=True)
+    user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+
+
 class Pair(Base):
     __tablename__ = 'pairs'
     __table_args__ = (UniqueConstraint('group', 'giver'), UniqueConstraint('group', 'receiver'))
@@ -307,7 +313,9 @@ def member(s, gid, uid, owner=False):
 
 def check_round(s, gid, expected=None):
     # Serialize pair mutations with redraw and reject delayed actions from an old screen.
-    s.scalar(select(Group).where(Group.id == gid).with_for_update().execution_options(populate_existing=True))
+    group = s.scalar(select(Group).where(Group.id == gid).with_for_update().execution_options(populate_existing=True))
+    if not group:
+        raise HTTPException(403, 'Группа удалена или больше недоступна.')
     version = draw_runtime(s, gid).version
     if expected is not None and expected != version:
         raise HTTPException(409, 'Жеребьёвка изменилась. Обновите группу: действие старого раунда не сохранено.')
@@ -705,6 +713,68 @@ def groups(u=Depends(current), s=Depends(db)):
     return [{'id': g.id, 'name': g.name, 'owner': g.owner == u.id, **telegram_group_state(s, g.id)} for g in s.scalars(select(Group).join(Member, Member.group == Group.id).where(Member.user == u.id).order_by(Group.id.desc()))]
 
 
+class GroupManageIn(BaseModel):
+    confirm: bool = False
+    round: int = Field(ge=1)
+    reset_draw: bool = False
+
+
+@app.delete('/api/groups/{gid}/members/{uid}')
+def remove_group_member(gid: int, uid: int, data: GroupManageIn, u=Depends(current), s=Depends(db)):
+    group, _ = member(s, gid, u.id, True)
+    check_round(s, gid, data.round)
+    if not data.confirm:
+        raise HTTPException(409, 'Подтвердите удаление участника.')
+    if uid == group.owner:
+        raise HTTPException(409, 'Организатор не может исключить себя. Можно удалить группу целиком.')
+    target = s.scalar(select(Member).where(Member.group == gid, Member.user == uid))
+    if not target:
+        raise HTTPException(404, 'Участник уже удалён из группы.')
+    if group.drawn and not data.reset_draw:
+        raise HTTPException(409, 'Удаление участника требует подтверждения сброса текущей жеребьёвки.')
+    reset = bool(group.drawn)
+    if reset:
+        pair_ids = select(Pair.id).where(Pair.group == gid)
+        s.execute(delete(Message).where(Message.pair.in_(pair_ids)))
+        s.execute(delete(Delivery).where(Delivery.pair.in_(pair_ids)))
+        s.execute(delete(Pair).where(Pair.group == gid))
+        s.execute(delete(DrawArchive).where(DrawArchive.group == gid))
+        group.drawn, group.revealed, group.reminded = 0, 0, 0
+        runtime = draw_runtime(s, gid)
+        runtime.version += 1
+        runtime.performed_at = None
+        state = draw_state(s, gid)
+        state.ready, state.error = 0, ''
+        for other in s.scalars(select(Member.user).where(Member.group == gid, Member.user != uid)):
+            notice(s, other, f'Состав «{group.name}» обновлён. Организатор проведёт новую жеребьёвку.', 'd')
+    s.execute(delete(Exclusion).where(Exclusion.group == gid, or_(Exclusion.a == uid, Exclusion.b == uid)))
+    s.execute(delete(GameScore).where(GameScore.group == gid, GameScore.user == uid))
+    if not s.get(RemovedGroupMember, (gid, uid)):
+        s.add(RemovedGroupMember(group=gid, user=uid))
+    s.delete(target)
+    s.commit()
+    return {'ok': True, 'draw_reset': reset}
+
+
+@app.delete('/api/groups/{gid}')
+def delete_group(gid: int, data: GroupManageIn, u=Depends(current), s=Depends(db)):
+    member(s, gid, u.id, True)
+    check_round(s, gid, data.round)
+    if not data.confirm:
+        raise HTTPException(409, 'Подтвердите удаление группы.')
+    from backend.group_chat import delete_exchange
+    for link in s.scalars(select(TelegramGroupLink).where(TelegramGroupLink.group == gid)).all():
+        chat = s.get(TelegramChat, link.chat_id)
+        if chat:
+            chat.active, chat.advent_enabled, chat.unbind_by, chat.unbind_until = 0, 0, None, 0
+            chat.next_send_at = None
+        s.execute(delete(AdventDelivery).where(AdventDelivery.chat_id == link.chat_id))
+        s.execute(delete(TelegramChatMember).where(TelegramChatMember.chat_id == link.chat_id))
+    delete_exchange(s, gid)
+    s.commit()
+    return {'ok': True}
+
+
 class JoinIn(BaseModel):
     code: str
 
@@ -714,6 +784,8 @@ def join(data: JoinIn, u=Depends(current), s=Depends(db)):
     g = s.scalar(select(Group).where(Group.code == data.code.strip().upper()).with_for_update())
     if not g:
         raise HTTPException(404, 'Код не найден')
+    if s.get(RemovedGroupMember, (g.id, u.id)):
+        raise HTTPException(403, 'Организатор исключил вас из этого обмена.')
     if s.scalar(select(Member).where(Member.group == g.id, Member.user == u.id)):
         return {'id': g.id}
     if g.drawn:
