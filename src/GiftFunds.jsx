@@ -7,11 +7,7 @@ import './gift-funds.css'
 const money = value => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value) + ' ₸'
 const date = value => new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const localDate = value => { const d = new Date(value); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
-const friendlyError = error => /^(SUPABASE|TELEGRAM)_/.test(error.code || '')
-  ? 'Не удалось подтвердить вход. Закройте Mini App и откройте его снова.'
-  : ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID', 'API_URL_INVALID'].includes(error.code)
-  ? 'Не удалось связаться с фабрикой. Попробуйте ещё раз чуть позже.'
-  : error.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
+const friendlyError = error => error.message
 
 export function PiggyBank({ paid = 0, total = 1, compact = false }) {
   const key = 'pig-' + useId().replace(/:/g, '')

@@ -9,7 +9,7 @@ globalThis.window = {}
 const base = '[https://render.example/api](https://render.example/api)'
 const source = (await readFile(new URL('../src/api.js', import.meta.url), 'utf8'))
   .replaceAll('import.meta.env', `({ DEV: false, VITE_API_BASE_URL: ${JSON.stringify(base)} })`)
-const { login, api, clearLogin, authCaption, normalizeApiBase } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+const { login, api, clearLogin, authCaption, normalizeApiBase, FACTORY_ERROR } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 assert.equal(normalizeApiBase(base), 'https://render.example/api')
 assert.equal(normalizeApiBase(' https://render.example/api/ '), 'https://render.example/api')
 assert.throws(() => normalizeApiBase('not-a-url'), e => e.code === 'API_URL_INVALID')
@@ -25,16 +25,23 @@ globalThis.fetch = async (url, options) => {
   assert.equal(JSON.parse(options.body).init_data, initData, 'forward original signed data unchanged')
   return { status: 401, ok: false, json: async () => ({ detail: { code: 'TELEGRAM_SIGNATURE_INVALID', message: 'Bot token mismatch' } }) }
 }
-await assert.rejects(login(), e => e.status === 401 && e.code === 'TELEGRAM_SIGNATURE_INVALID' && e.message.includes('Bot token mismatch') && e.message.includes('/auth'))
+await assert.rejects(login(), e => e.status === 401 && e.code === 'TELEGRAM_SIGNATURE_INVALID' && e.message === FACTORY_ERROR)
+globalThis.fetch = async () => ({status: 409, ok: false, json: async () => ({detail: 'Please confirm the group action'})})
+await assert.rejects(api('/groups/1'), e => e.status === 409 && e.message === 'Please confirm the group action' && !e.message.includes('HTTP'))
 assert.ok(!authCaption('TELEGRAM_SIGNATURE_INVALID').includes('Откройте приложение через Telegram'))
 assert.ok(authCaption('TELEGRAM_INIT_DATA_MISSING').includes('Откройте приложение через Telegram'))
 globalThis.fetch = async () => ({ status: 503, ok: false, json: async () => ({ detail: { code: 'SUPABASE_KEYS_INVALID', message: 'Check server keys' } }) })
-await assert.rejects(login(), e => e.code === 'SUPABASE_KEYS_INVALID' && e.status === 503)
+await assert.rejects(login(), e => e.code === 'SUPABASE_KEYS_INVALID' && e.status === 503 && e.message === FACTORY_ERROR)
 globalThis.fetch = async () => ({ status: 500, ok: false, json: async () => { throw new Error('HTML instead of JSON') } })
-await assert.rejects(login(), e => e.code === 'API_RESPONSE_INVALID' && e.status === 500 && e.message.includes('HTTP 500'))
+await assert.rejects(login(), e => e.code === 'API_RESPONSE_INVALID' && e.status === 500 && e.message === FACTORY_ERROR)
 globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
-await assert.rejects(api('/me'), e => e.code === 'API_NETWORK_ERROR')
+await assert.rejects(api('/me'), e => e.code === 'API_NETWORK_ERROR' && e.message === FACTORY_ERROR)
 clearLogin()
+
+for (const [status, detail] of [[503, 'QueuePool limit reached'], [500, 'sqlalchemy.exc.TimeoutError'], [401, {code: 'SUPABASE_KEYS_INVALID', message: 'check service_role'}]]) {
+  globalThis.fetch = async () => ({status, ok: false, json: async () => ({detail})})
+  await assert.rejects(api('/me'), error => error.message === FACTORY_ERROR && !/HTTP|VITE_|CORS|sqlalchemy|QueuePool|service_role/.test(error.message))
+}
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 assert.ok(html.indexOf('telegram-web-app.js') < html.indexOf('type="module"'))

@@ -1,11 +1,8 @@
 """Persist small raster photos in the existing gift record, never on ephemeral disk."""
 import base64
 import binascii
-import http.client
 import io
-import ipaddress
-import socket
-from urllib.parse import urlsplit, urljoin, quote, urlunsplit
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -59,55 +56,7 @@ def stored_image(value):
     return value
 
 
-def fetch_public(url):
-    """Pin each validated DNS address for the actual connection, including redirects."""
-    for _ in range(5):
-        p = urlsplit(url)
-        if p.scheme not in ('http', 'https') or not p.hostname or p.username or p.password or p.port not in (None, 80, 443):
-            raise ValueError()
-        host = p.hostname.encode('idna').decode()
-        port = p.port or (443 if p.scheme == 'https' else 80)
-        addresses = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-        if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):
-            raise ValueError()
-        ip = addresses[0][4][0]
-        connection_class = http.client.HTTPSConnection if p.scheme == 'https' else http.client.HTTPConnection
-        connection = connection_class(host, port=port, timeout=8)
-        # HTTPSConnection retains the original host for certificate validation/SNI.
-        connection._create_connection = lambda address, timeout, source_address=None: socket.create_connection((ip, port), timeout, source_address)
-        try:
-            path = quote(p.path or '/', safe='/%:@!$&\'()*+,;=-._~')
-            query = quote(p.query, safe='=&%/:?@!$\'()*+,;~-._')
-            connection.request('GET', urlunsplit(('', '', path, query, '')), headers={'User-Agent': 'Mozilla/5.0 GnomeAlone', 'Accept': 'image/*,text/html;q=0.8', 'Accept-Encoding': 'identity'})
-            response = connection.getresponse()
-            if response.status in (301, 302, 303, 307, 308):
-                url = urljoin(url, response.getheader('Location', ''))
-                continue
-            if response.status != 200:
-                raise ValueError()
-            raw = response.read(LIMIT + 1)
-            if len(raw) > LIMIT:
-                raise ValueError()
-            return raw, response.getheader('Content-Type', ''), url
-        finally:
-            connection.close()
-    raise ValueError()
-
-
 def prepare_photo(value):
-    value = stored_image(value)
-    if value.startswith('data:'):
-        return value
-    try:
-        raw, content_type, final = fetch_public(value)
-        if 'text/html' in content_type:
-            from backend.products import Metadata
-            parser = Metadata()
-            parser.feed(raw.decode('utf-8', errors='replace'))
-            image = parser.meta.get('og:image') or parser.meta.get('twitter:image') or parser.meta.get('twitter:image:src')
-            if not image:
-                raise ValueError()
-            raw, _, _ = fetch_public(urljoin(final, image))
-        return raster(raw)
-    except (ValueError, OSError, http.client.HTTPException, HTTPException):
-        raise HTTPException(422, 'По этой ссылке фото недоступно. Вставьте другую ссылку или выберите фото из галереи.')
+    if not value.strip().startswith('data:image/'):
+        raise HTTPException(422, 'Выберите фото из галереи или подарок из вишлиста.')
+    return stored_image(value)

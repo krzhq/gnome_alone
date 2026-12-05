@@ -6,7 +6,7 @@ import { GIFT } from './sprites.js'
 import './corporate.css'
 
 const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code)
-  ? 'Не удалось связаться с фабрикой. Попробуйте ещё раз.'
+  ? 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.'
   : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
 const statuses = {
   ready: 'Готов к приглашению', queued: 'Добавлен · сообщение в очереди', member: 'Уже в группе',

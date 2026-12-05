@@ -4,7 +4,7 @@ import { FlowSurface } from './CorporateMode.jsx'
 import './group-settings.css'
 
 const local = value => { const d = new Date(value); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
-const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? 'Не удалось связаться с фабрикой. Попробуйте ещё раз.' : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
+const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.' : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
 export function Pencil() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15l-1 5Z" /></svg>
 }

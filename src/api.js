@@ -1,7 +1,9 @@
 let token = '', storageKey = '', refreshToken = '', expires = 0, refreshing = null
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+export const FACTORY_ERROR = 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.'
 function failure(message, code, status, path) {
-  const error = new Error(message)
+  const technical = status >= 500 || /^(API_|SUPABASE_|BOT_TOKEN_|DATABASE_|TELEGRAM_SDK_|TELEGRAM_SIGNATURE_|TELEGRAM_DATA_INVALID)/.test(code || '') || /HTTP\s*\d|VITE_|CORS|QueuePool|sqlalchemy|service_role|traceback|\/api\//i.test(message)
+  const error = new Error(technical ? FACTORY_ERROR : message)
   Object.assign(error, { code, status, path })
   return error
 }
@@ -21,7 +23,7 @@ export function normalizeApiBase(value) {
 }
 export function authCaption(code) {
   if (code === 'TELEGRAM_INIT_DATA_MISSING') return 'Откройте приложение через Telegram, чтобы войти в свой аккаунт.'
-  if (code === 'TELEGRAM_SDK_UNAVAILABLE') return 'Не удалось загрузить Telegram SDK. Проверьте соединение и повторите вход.'
+  if (code === 'TELEGRAM_SDK_UNAVAILABLE') return FACTORY_ERROR
   return 'Не удалось войти в аккаунт. Причина ошибки указана ниже.'
 }
 const read = key => { try { return localStorage.getItem(key) } catch { return null } }
@@ -59,7 +61,7 @@ export async function api(path, method = 'GET', data, retry = true) {
   if (!response.ok) {
     const detail = result.detail
     const message = typeof detail === 'string' ? detail : detail?.message || (response.status >= 500 ? 'Ошибка сервера. Повторите попытку позже.' : 'Проверьте заполненные поля')
-    throw failure(`${message} (HTTP ${response.status}, ${path})`, detail?.code || 'API_ERROR', response.status, path)
+    throw failure(message, detail?.code || 'REQUEST_FAILED', response.status, path)
   }
   return result
 }

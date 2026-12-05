@@ -21,7 +21,7 @@ export function GiftStoryScene({ story, phase }) {
   </>
 }
 
-const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? 'Не удалось связаться с фабрикой. Попробуйте ещё раз.' : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
+const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.' : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
 
 export default function GiftExperience({ group, onOpened }) {
   const [story, setStory] = useState(null), [phase, setPhase] = useState(0), [error, setError] = useState('')
