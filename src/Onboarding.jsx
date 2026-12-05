@@ -45,7 +45,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
       let response
       if (joining) {
         let invite = code.trim()
-        try { const url = new URL(invite); invite = url.searchParams.get('join') || url.searchParams.get('startapp') || invite } catch {}
+        try { const url = new URL(invite); invite = url.searchParams.get('join') || url.searchParams.get('startapp') || /^invite_([a-f0-9]{10})$/i.exec(url.searchParams.get('start') || '')?.[1] || invite } catch {}
         response = await api('/groups/join', 'POST', { code: invite })
       } else {
         const draw = new Date(`${draft.drawDate}T${draft.drawTime}`), gift = new Date(`${draft.giftDate}T${draft.giftTime}`)
@@ -79,7 +79,7 @@ export default function Onboarding({ loading = false, authenticated = true, auth
       {actual === 'chat-intro' && <><span className="flow-eyebrow">YOUR CHAT, YOUR FACTORY</span><h1>У вас новая<br />группа!</h1><p className="flow-caption">Вы — организатор «{setupGroup.name}». Участники уже добавлены. Давайте по шагам настроим ваш обмен подарками.</p><button type="button" className="btn iv" onClick={() => next('name')}>Настроить обмен →</button></>}
       {actual === 'welcome' && <><span className="flow-eyebrow">A LITTLE SECRET. A LOT OF MAGIC.</span><h1>WELCOME GNOME<br />TO GNOME ALONE!</h1><p className="flow-caption">Добро пожаловать на фабрику подарков.<br />Ваше новогоднее приключение начинается здесь.</p><button className="btn iv" onClick={() => next('choice')}>Начать приключение →</button></>}
       {actual === 'choice' && <><span className="flow-eyebrow">LET’S MAKE SOME MAGIC</span><h1>Соберём<br />своих гномов?</h1><p className="flow-caption">Создайте свою группу или присоединитесь к друзьям.</p><button className="btn iv" onClick={() => next('name')}>Создать группу →</button><button className="btn ol" onClick={() => next('join')}>Присоединиться по коду</button></>}
-      {actual === 'choice' && <button className="btn ol corporate-choice" onClick={() => next('name', true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M8 11v2m8-2v2m-4-2v2m-4 3v2m8-2v2m-4-2v5" /></svg>Корпоративный режим</button>}
+      {actual === 'choice' && <button className="btn ol corporate-choice" onClick={() => next('name', true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M8 11v2m8-2v2m-4-2v2m-4 3v2m8-2v2m-4-2v5" /></svg><span className="corporate-choice-label">Корпоративный режим</span></button>}
       {actual === 'budget-ok' && <><h1>GOT IT!</h1><p className="flow-caption">{Number(draft.budget).toLocaleString('ru-RU')} ₸ — гномы всё записали.</p><Px m={GIFT} s={5} /></>}
       {actual === 'success' && <><span className="flow-eyebrow">SPECIAL DELIVERY</span><h1>THE FACTORY<br />GOT YOUR REQUEST!</h1><p className="flow-caption">Гномы уже готовят вашу группу…</p><div className="factory-stamp"><Px m={FAC2} s={5} /><span>ACCEPTED ✓</span></div>{error && <><p role="alert" className="flow-error">{error}</p><button className="btn iv" onClick={() => Promise.resolve(onComplete(result)).catch(e => setError(e.message))}>Открыть группу</button></>}</>}
       {question && !loading && authenticated && <form className="flow-question" onSubmit={e => {

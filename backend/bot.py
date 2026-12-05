@@ -3,7 +3,8 @@ import asyncio
 import hashlib
 import logging
 import os
-from urllib.parse import urlsplit
+import re
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 import httpx
 from dotenv import load_dotenv
@@ -61,6 +62,14 @@ def start_reply(update, app_url):
     command = text.split(maxsplit=1)[0].split('@', 1)[0] if text.strip() else ''
     if command != '/start':
         return None
+    payload = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) == 2 else ''
+    group = re.fullmatch(r'group_([1-9][0-9]{0,18})', payload)
+    invite = re.fullmatch(r'invite_([A-Fa-f0-9]{10})', payload)
+    if group or invite:
+        parts = urlsplit(app_url)
+        query = [(k, v) for k, v in parse_qsl(parts.query) if k not in ('group', 'join')]
+        query.append(('group', group[1]) if group else ('join', invite[1].upper()))
+        app_url = urlunsplit(parts._replace(query=urlencode(query)))
     return {'method': 'sendMessage', 'chat_id': chat['id'],
             'text': '🎄 Привет, это Gnome Alone!\nСобирай друзей, загадывай подарки и становись чьим-то Тайным Сантой. Фабрика позаботится о жеребьёвке!',
             'reply_markup': {'inline_keyboard': [[{'text': 'Открыть фабрику →', 'web_app': {'url': app_url}}]]}}

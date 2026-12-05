@@ -1,0 +1,30 @@
+.gift-ceremony { display:flex; flex:1; width:100%; min-height:0; }
+.gift-story-stage { width:100%; min-height:min-content; padding:20px 0 26px; }
+.gift-story-dots { display:flex; gap:6px; width:100%; margin-bottom:14px; }
+.gift-story-dots i { flex:1; height:3px; border-radius:3px; background:#f3eedc20; }
+.gift-story-dots i.read { background:#c7dcae; }
+.gift-story-stage h1 { font-weight:700; }
+.gift-story-stage .flow-caption { margin:8px auto 14px; }
+.gift-factory-scene { position:relative; width:100%; display:flex; justify-content:center; padding:18px; }
+.gift-factory-scene>svg { max-width:230px; max-height:200px; width:auto; height:auto; filter:drop-shadow(0 12px 20px #0003); }
+.factory-star { position:absolute; width:5px; height:5px; background:#f0ddb3; box-shadow:0 0 15px #edcf6670; animation:gift-twinkle 2.5s ease-in-out infinite; }
+.star-a { top:10%; left:20%; }.star-b { top:30%; right:14%; animation-delay:.8s; }.star-c { bottom:12%; left:12%; animation-delay:1.4s; }
+.gift-snow-route { display:flex; align-items:flex-end; justify-content:center; gap:18px; width:100%; padding:24px 0; }
+.gift-snow-route>svg { opacity:.65; flex-shrink:0; }
+.gift-route-santa { animation:gift-snow-walk .9s cubic-bezier(.2,.8,.2,1) both; }
+.gift-from-label { color:#b3c8b7; font-size:15px; margin:0; }
+.gift-story-stage .gift-giver-name { max-width:100%; overflow-wrap:anywhere; font-size:clamp(25px,7vw,36px); margin:0; }
+.gift-final-handover { display:flex; justify-content:center; align-items:center; width:100%; gap:0; padding:14px 0; }
+.gift-final-handover>.character { width:clamp(120px,38vw,170px); height:auto; flex:none; animation:santa-gift .9s cubic-bezier(.2,.8,.2,1) both; }
+.gift-final-handover.with-present>.character { max-width:46%; }
+.gift-final-handover .character-hand { transform-box:fill-box; transform-origin:left center; }
+.gift-final-handover .character.giving .character-hand { animation:hand-off .8s .3s ease-out both; }
+.gift-final-present.card { max-width:52%; width:170px; padding:12px; border-radius:18px; text-align:center; animation:gift-handover .8s .3s both; }
+.gift-final-present img { display:block; width:100%; max-height:180px; object-fit:contain; border-radius:10px; background:#f3eedc; }
+.gift-final-present strong { display:block; font-size:15px; line-height:1.5; font-weight:600; overflow-wrap:anywhere; margin-top:8px; }
+.gift-screenshot-note { color:#95b39f; font-size:12px; line-height:1.7; }
+.gift-receipt-status { font-size:11px; color:#95b39f; }
+@keyframes gift-twinkle { 50% { opacity:.25; transform:scale(.7); } }
+@keyframes gift-snow-walk { from { opacity:0; transform:translateX(-35px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .gift-ceremony *, .gift-ceremony *::before { animation:none!important; transition:none!important; } }
+@media(max-height:700px) { .gift-story-stage { gap:10px; padding-top:6px; }.gift-factory-scene>svg { max-height:130px; }.gift-final-handover>.character { width:130px; }.gift-final-present img { max-height:130px; } }

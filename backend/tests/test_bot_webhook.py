@@ -92,6 +92,17 @@ def test_polling_cannot_run_in_webhook_mode(monkeypatch):
     assert bot.start_reply({'message': {'chat': {'id': 1, 'type': 'private'}, 'text': '/starter'}}, 'https://mini.example') is None
 
 
+def test_start_invitation_preserves_destination_without_main_mini_app():
+    def url(text):
+        reply = bot.start_reply({'message': {'chat': {'id': 1, 'type': 'private'}, 'text': text}}, 'https://mini.example/')
+        return reply['reply_markup']['inline_keyboard'][0][0]['web_app']['url']
+    assert url('/start group_42') == 'https://mini.example/?group=42'
+    assert url('/start@factory_bot invite_aabbcc0011') == 'https://mini.example/?join=AABBCC0011'
+    assert url('/start') == 'https://mini.example/'
+    assert url('/start group_42&join=BAD') == 'https://mini.example/'
+    assert url('/start invite_https://evil.example') == 'https://mini.example/'
+
+
 def test_webhook_setup_outage_does_not_block_http_startup(monkeypatch):
     configure(monkeypatch)
     monkeypatch.setenv('AUTH_PROVIDER', 'telegram')

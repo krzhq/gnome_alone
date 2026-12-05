@@ -389,6 +389,30 @@ def perform_draw(s, g, manual=False):
     draw_runtime(s, g.id).performed_at = datetime.now(timezone.utc).isoformat()
 
 
+def publish_gifts(s, g, force=False):
+    """Caller holds the group lock. Optional gift details never block the ceremony."""
+    if not g.drawn or (not force and datetime.now(timezone.utc) < datetime.fromisoformat(g.gift_at)):
+        return False
+    pairs = list(s.scalars(select(Pair).where(Pair.group == g.id)))
+    if not pairs or (not force and not g.revealed and not all(p.bought for p in pairs)):
+        return False
+    changed = False
+    for pair in pairs:
+        record = s.get(Delivery, pair.id)
+        if not record:
+            s.add(Delivery(pair=pair.id, title='', image='', character=json.dumps(character(s, pair.giver)), opened=int(bool(pair.received))))
+            changed = True
+        elif not g.revealed:
+            record.opened = 0
+    if not g.revealed:
+        for uid in s.scalars(select(Member.user).where(Member.group == g.id)):
+            notice(s, uid, f'В «{g.name}» раскрыли Санту! Откройте свою историю вручения.', 'd')
+        g.revealed = 1
+        changed = True
+    s.flush()
+    return changed
+
+
 async def worker():
     while True:
         try:
@@ -413,6 +437,7 @@ async def worker():
                                 state.error = str(e.detail)
                                 notice(s, g.owner, f'Жеребьёвка «{g.name}» не состоялась: {e.detail} Измените исключения и повторите запуск.', 'd')
                             continue
+                    publish_gifts(s, g)
                     if not g.reminded and 0 <= (datetime.fromisoformat(g.gift_at) - now).total_seconds() <= 86400:
                         for uid in s.scalars(select(Member.user).where(Member.group == g.id)):
                             notice(s, uid, f'Скоро вручение подарков в «{g.name}»!', 'r')
@@ -809,6 +834,57 @@ class GroupManageIn(BaseModel):
     confirm: bool = False
     round: int = Field(ge=1)
     reset_draw: bool = False
+    new_owner: int | None = Field(default=None, gt=0)
+    delete_if_empty: bool = False
+
+
+class ScheduleIn(BaseModel):
+    draw_at: datetime
+    gift_at: datetime
+    previous_draw_at: datetime
+    previous_gift_at: datetime
+    round: int = Field(ge=1)
+
+
+@app.put('/api/groups/{gid}/schedule')
+def change_schedule(gid: int, data: ScheduleIn, u=Depends(current), s=Depends(db)):
+    group, _ = member(s, gid, u.id, True)
+    check_round(s, gid, data.round)
+    if any(not d.tzinfo for d in (data.draw_at, data.gift_at, data.previous_draw_at, data.previous_gift_at)):
+        raise HTTPException(422, 'Укажите дату, время и часовой пояс.')
+    if datetime.fromisoformat(group.draw_at) != data.previous_draw_at or datetime.fromisoformat(group.gift_at) != data.previous_gift_at:
+        raise HTTPException(409, 'Даты уже изменились. Обновите группу и попробуйте снова.')
+    if group.revealed:
+        raise HTTPException(409, 'Вручение уже началось. Его дату больше нельзя менять.')
+    if group.drawn and data.draw_at != datetime.fromisoformat(group.draw_at):
+        raise HTTPException(409, 'Жеребьёвка уже проведена. Можно изменить дату вручения.')
+    draw_boundary = datetime.fromisoformat(draw_runtime(s, gid).performed_at or group.draw_at) if group.drawn else data.draw_at
+    if data.gift_at <= draw_boundary:
+        raise HTTPException(422, 'Вручение должно быть позже жеребьёвки.')
+    changed = data.draw_at != datetime.fromisoformat(group.draw_at) or data.gift_at != datetime.fromisoformat(group.gift_at)
+    if changed:
+        group.draw_at, group.gift_at = data.draw_at.isoformat(), data.gift_at.isoformat()
+        group.reminded = 0
+        for uid in s.scalars(select(Member.user).where(Member.group == gid)):
+            notice(s, uid, f'В «{group.name}» изменились даты обмена. Новое расписание уже в приложении.', 'r')
+    s.commit()
+    return {'ok': True, 'draw_at': group.draw_at, 'gift_at': group.gift_at}
+
+
+@app.post('/api/groups/{gid}/announce/now')
+def announce_now(gid: int, data: GroupManageIn, u=Depends(current), s=Depends(db)):
+    group, _ = member(s, gid, u.id, True)
+    check_round(s, gid, data.round)
+    if not data.confirm:
+        raise HTTPException(409, 'Подтвердите вручение: участники узнают имена своих дарителей.')
+    if not group.drawn or not s.scalar(select(Pair.id).where(Pair.group == gid)):
+        raise HTTPException(409, 'Сначала проведите жеребьёвку.')
+    if not group.revealed:
+        group.gift_at = datetime.now(timezone.utc).isoformat()
+        group.reminded = 1
+        publish_gifts(s, group, force=True)
+    s.commit()
+    return {'ok': True, 'gift_at': group.gift_at, 'revealed': bool(group.revealed)}
 
 
 @app.delete('/api/groups/{gid}/members/{uid}')
@@ -818,6 +894,12 @@ def remove_group_member(gid: int, uid: int, data: GroupManageIn, u=Depends(curre
 
 @app.post('/api/groups/{gid}/leave')
 def leave_group(gid: int, data: GroupManageIn, u=Depends(current), s=Depends(db)):
+    group, _ = member(s, gid, u.id)
+    check_round(s, gid, data.round)
+    if group.owner == u.id and data.delete_if_empty:
+        if s.scalar(select(func.count()).select_from(Member).where(Member.group == gid)) != 1:
+            raise HTTPException(409, 'В группе появились участники. Выберите нового организатора перед выходом.')
+        return delete_group(gid, data, u, s)
     return remove_membership(gid, u.id, data, u, s, leaving=True)
 
 
@@ -826,13 +908,21 @@ def remove_membership(gid, uid, data, u, s, leaving=False):
     check_round(s, gid, data.round)
     if not data.confirm:
         raise HTTPException(409, 'Подтвердите удаление участника.')
+    transferring = uid == group.owner and leaving
     if uid == group.owner:
-        raise HTTPException(409, 'Организатор не может исключить себя. Можно удалить группу целиком.')
+        if not transferring:
+            raise HTTPException(409, 'Организатор не может исключить себя. Можно удалить группу целиком.')
+        successor = s.scalar(select(Member).where(Member.group == gid, Member.user == data.new_owner, Member.user != uid)) if data.new_owner else None
+        if not successor:
+            raise HTTPException(409, 'Выберите участника, которому передать организацию группы.')
     target = s.scalar(select(Member).where(Member.group == gid, Member.user == uid))
     if not target:
         raise HTTPException(404, 'Участник уже удалён из группы.')
     if group.drawn and not data.reset_draw:
         raise HTTPException(409, 'Удаление участника требует подтверждения сброса текущей жеребьёвки.')
+    if transferring:
+        group.owner = successor.user
+        notice(s, successor.user, f'Теперь вы организатор «{group.name}». Предыдущий организатор покинул группу.', 'd')
     from backend.funds import remove_member_funds
     remove_member_funds(s, gid, uid)
     reset = bool(group.drawn)
@@ -906,7 +996,8 @@ def join(data: JoinIn, u=Depends(current), s=Depends(db)):
 @app.get('/api/groups/{gid}')
 def group(gid: int, u=Depends(current), s=Depends(db)):
     g, m = member(s, gid, u.id)
-    g = s.scalar(select(Group).where(Group.id == gid).with_for_update(read=True).execution_options(populate_existing=True))
+    g = s.scalar(select(Group).where(Group.id == gid).with_for_update().execution_options(populate_existing=True))
+    published_now = publish_gifts(s, g)
     members = s.scalars(select(Member).where(Member.group == gid)).all()
     pairs = s.scalars(select(Pair).where(Pair.group == gid)).all()
     mine = next((p for p in pairs if p.giver == u.id), None)
@@ -918,11 +1009,15 @@ def group(gid: int, u=Depends(current), s=Depends(db)):
         recipient = {'name': person.name, 'avatar': person.avatar, 'character': character(s, person.id), 'wishlist': json.loads(wish.wishlist), 'avoid': wish.avoid, 'bought': bool(mine.bought), 'received': bool(mine.received)}
     state = draw_state(s, gid)
     incoming_record = s.get(Delivery, incoming.id) if incoming else None
-    prepared = sum(bool(s.get(Delivery, p.id)) for p in pairs)
+    prepared = sum(bool(record and (record.title or record.image)) for p in pairs if (record := s.get(Delivery, p.id)) is not None)
     runtime = draw_runtime(s, gid, persist=False)
     round_number = runtime.version
     published = bool(g.revealed and s.scalar(select(Group.revealed).where(Group.id == gid)))
-    return {'id': g.id, 'name': g.name, 'budget': g.budget, 'draw_at': g.draw_at, 'gift_at': g.gift_at, 'code': g.code, 'owner': g.owner == u.id, 'drawn': bool(g.drawn), 'revealed': published, 'round': round_number, 'drawn_at': runtime.performed_at, 'setup_pending': not bool(state.ready), 'draw_error': state.error, 'members': [{'id': x.user, 'name': s.get(User, x.user).name, 'ready': bool(json.loads(x.wishlist)), 'avatar': s.get(User, x.user).avatar, 'character': character(s, x.user)} for x in members], 'wishlist': json.loads(m.wishlist), 'avoid': m.avoid, 'recipient': recipient, 'received': bool(incoming and incoming.received), 'gift_available': bool(incoming_record and published), 'gift_opened': bool(incoming_record and incoming_record.opened), 'progress': {'bought': sum(p.bought for p in pairs), 'received': sum(p.received for p in pairs), 'total': len(members), 'prepared': prepared}, 'exclusions': [{'a': e.a, 'b': e.b} for e in s.scalars(select(Exclusion).where(Exclusion.group == gid))] if g.owner == u.id else [], 'pairs': [], **telegram_group_state(s, gid)}
+    result = {'id': g.id, 'name': g.name, 'budget': g.budget, 'draw_at': g.draw_at, 'gift_at': g.gift_at, 'code': g.code, 'owner': g.owner == u.id, 'drawn': bool(g.drawn), 'revealed': published, 'round': round_number, 'drawn_at': runtime.performed_at, 'setup_pending': not bool(state.ready), 'draw_error': state.error, 'members': [{'id': x.user, 'name': s.get(User, x.user).name, 'ready': bool(json.loads(x.wishlist)), 'avatar': s.get(User, x.user).avatar, 'character': character(s, x.user)} for x in members], 'wishlist': json.loads(m.wishlist), 'avoid': m.avoid, 'recipient': recipient, 'received': bool(incoming and incoming.received), 'gift_available': bool(incoming_record and published), 'gift_opened': bool(incoming_record and incoming_record.opened), 'progress': {'bought': sum(p.bought for p in pairs), 'received': sum(p.received for p in pairs), 'total': len(members), 'prepared': prepared}, 'exclusions': [{'a': e.a, 'b': e.b} for e in s.scalars(select(Exclusion).where(Exclusion.group == gid))] if g.owner == u.id else [], 'pairs': [], **telegram_group_state(s, gid)}
+
+    if published_now:
+        s.commit()
+    return result
 
 
 class WishItem(BaseModel):
@@ -1150,8 +1245,8 @@ def announce(gid: int, u=Depends(current), s=Depends(db)):
     pairs = s.scalars(select(Pair).where(Pair.group == gid)).all()
     if not g.drawn or datetime.now(timezone.utc) < datetime.fromisoformat(g.gift_at):
         raise HTTPException(409, 'Анонс доступен с даты вручения')
-    if not pairs or not all(p.bought and s.get(Delivery, p.id) for p in pairs):
-        raise HTTPException(409, 'Сначала каждый должен отметить покупку и подготовить подарок для истории')
+    if not pairs or not all(p.bought for p in pairs):
+        raise HTTPException(409, 'Сначала каждый должен отметить покупку подарка')
     return reveal(gid, u, s)
 
 
@@ -1215,18 +1310,13 @@ def send(gid: int, mode: str, data: MessageIn, u=Depends(current), s=Depends(db)
 @app.post('/api/groups/{gid}/reveal')
 def reveal(gid: int, u=Depends(current), s=Depends(db)):
     g, _ = member(s, gid, u.id, True)
+    check_round(s, gid)
     if not g.drawn or datetime.now(timezone.utc) < datetime.fromisoformat(g.gift_at):
         raise HTTPException(409, 'Раскрытие доступно в день вручения')
     pairs = s.scalars(select(Pair).where(Pair.group == gid)).all()
-    if not pairs or not all(p.bought and s.get(Delivery, p.id) for p in pairs):
-        raise HTTPException(409, 'Сначала все должны купить подарок и подготовить историю вручения')
-    if not g.revealed:
-        records = s.scalars(select(Delivery).join(Pair, Pair.id == Delivery.pair).where(Pair.group == gid)).all()
-        for record in records:
-            record.opened = 0
-        for uid in s.scalars(select(Member.user).where(Member.group == gid)):
-            notice(s, uid, f'В «{g.name}» раскрыли Санту! Откройте свою историю вручения.', 'd')
-    g.revealed = 1
+    if not pairs or not all(p.bought for p in pairs):
+        raise HTTPException(409, 'Сначала все должны отметить покупку подарка')
+    publish_gifts(s, g)
     s.commit()
     return {'ok': True}
 
@@ -1303,15 +1393,21 @@ def deliver(gid: int, data: DeliveryIn, u=Depends(current), s=Depends(db)):
 def delivery(gid: int, direction: str, u=Depends(current), s=Depends(db)):
     if direction not in ('incoming', 'outgoing'):
         raise HTTPException(404)
+    member(s, gid, u.id)
+    check_round(s, gid)
+    g = s.get(Group, gid)
+    changed = publish_gifts(s, g) if direction == 'incoming' else False
     p = conversation(s, gid, u.id, 'santa' if direction == 'incoming' else 'gift')
     record = s.get(Delivery, p.id)
-    if not record:
-        return None
-    g = s.get(Group, gid)
     if direction == 'incoming' and not g.revealed:
         return None
+    if not record:
+        return None
     disclosed = bool(g.revealed or direction == 'outgoing')
-    return {'title': record.title, 'image': record.image, 'opened': bool(record.opened), 'character': json.loads(record.character) if disclosed else dict(DEFAULT_CHARACTER), 'anonymous': not disclosed, 'giver_name': s.get(User, p.giver).name if g.revealed else ''}
+    result = {'title': record.title, 'image': record.image, 'opened': bool(record.opened), 'character': json.loads(record.character) if disclosed else dict(DEFAULT_CHARACTER), 'anonymous': not disclosed, 'giver_name': s.get(User, p.giver).name if g.revealed else '', 'has_gift': bool(record.title or record.image)}
+    if changed:
+        s.commit()
+    return result
 
 
 class RoundIn(BaseModel):

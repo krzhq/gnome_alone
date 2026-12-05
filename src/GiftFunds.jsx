@@ -114,7 +114,7 @@ export default function GiftFunds({ group, currentUserId, recipientMode = false 
   return <section className="gift-funds-hub" aria-label="Общие подарки">
     <div className="fund-hub-buttons">
       {funds.length > 0 && <button className={'fund-hub-button' + (pending ? ' funds-pending' : '')} type="button" onClick={() => { setError(''); setListOpen(true) }}><PiggyBank paid={funds.reduce((n, f) => n + f.paid_count, 0)} total={funds.reduce((n, f) => n + f.participants_count, 0)} compact /><span>Общий подарок<small>{pending ? 'Вас пригласили скинуться' : 'Ваши сборы'}</small></span>{pending > 0 && <b className="fund-invite-count">{pending}</b>}</button>}
-      <button className="fund-start-button" type="button" onClick={() => { setError(''); setWizard({ paired: recipientMode && Boolean(group.recipient) }) }}><span aria-hidden="true">+</span>{recipientMode ? 'Позвать скинуться на подарок' : 'Начать сбор на подарок'}</button>
+      <button className="fund-start-button" type="button" onClick={() => { setError(''); setWizard({ paired: recipientMode && Boolean(group.recipient) }) }}><span className="fund-start-icon" aria-hidden="true"><svg viewBox="0 0 18 18"><path d="M9 4v10M4 9h10" /></svg></span><span className="fund-start-label">{recipientMode ? 'Позвать скинуться на подарок' : 'Начать сбор на подарок'}</span></button>
     </div>
     {error && !selected && !listOpen && !wizard && <p className="flow-error" role="alert">{error}</p>}
     {wizard && <FundWizard group={group} currentUserId={currentUserId} paired={wizard.paired} onClose={() => setWizard(null)} onCreated={async fund => { await load(); setWizard(null); openFund(fund) }} />}

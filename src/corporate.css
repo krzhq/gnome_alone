@@ -2,8 +2,9 @@
 .corporate-surface .flow-stage { width:min(100%,540px); margin:auto; }
 .corporate-import { min-width:0; width:100%; animation:crew-enter .36s cubic-bezier(.2,.8,.2,1) both; }
 .corporate-import h1 { white-space:pre-line; }
-.corporate-choice { display:flex; align-items:center; justify-content:center; gap:9px; }
-.corporate-choice svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.5; }
+.btn.corporate-choice { display:flex; align-items:center; justify-content:center; gap:9px; line-height:20px; }
+.corporate-choice svg { display:block; flex:0 0 18px; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; }
+.corporate-choice-label { display:block; line-height:20px; }
 .flow-corporate-import .flow-character { display:none; }
 .corporate-profile-actions { margin:16px 0; }
 .corporate-file { position:relative; display:flex; align-items:center; justify-content:center; gap:12px; padding:22px 15px; cursor:pointer; overflow:hidden; }

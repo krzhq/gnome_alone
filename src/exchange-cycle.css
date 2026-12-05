@@ -14,6 +14,10 @@
 .game-open .view.game-view{z-index:5}
 .game-close{position:absolute;z-index:4;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;width:44px;height:44px;border:1px solid #9fbba977;border-radius:50%;background:rgba(14,42,30,.88);color:#f3eedc;font:400 30px/1 Inter,sans-serif;box-shadow:0 4px 14px #0005;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;touch-action:manipulation}
 .stable-glass-nav:not(.holding) .nav-lens-magnifier{opacity:0}.stable-glass-nav:not(.holding) .nav-glass-lens{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(243,238,220,.09)}.stable-glass-nav .nav-lens-magnifier{transition:opacity .12s}
+/* Pointer capture can target the rail rather than a tab: disable native touch
+   highlights on the entire rail. Clip filtered layers to the rounded lens. */
+.stable-glass-nav,.stable-glass-nav *{-webkit-tap-highlight-color:transparent}
+.stable-glass-nav .nav-glass-lens{contain:paint;clip-path:inset(0 round 28px);transform:translate3d(calc(var(--lens-index)*100%),0,0);will-change:transform}
 .wishlist-list{scrollbar-width:none;-ms-overflow-style:none}.wishlist-list::-webkit-scrollbar{display:none}
 .exclusion-people{display:grid;gap:5px;max-height:230px;overflow:auto;margin:10px 0}.exclusion-people label{display:flex;align-items:center;gap:9px;margin:0;padding:9px;border-radius:10px;background:#ffffff06;font-size:13px;cursor:pointer}.exclusion-people input{width:17px;height:17px;margin:0;padding:0;min-height:0;box-shadow:none;accent-color:#b3d3a0}.exclusion-people label:has(input:checked){background:#b3d3a024}.draw-complete-banner{display:flex;justify-content:space-between;gap:8px;font-size:12px}.draw-complete-banner time{font-size:11px;color:#45654e}
 .home-game-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 8px}

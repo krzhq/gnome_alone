@@ -19,7 +19,7 @@ export default function Character({ value, size = 56, giving = false }) {
     {c.accessory === 'glasses' && <path d="M9 17h6v5H9zm8 0h6v5h-6zm-2 1h2v1h-2" fill="none" stroke="#28322e" strokeWidth="1" />}
     {c.accessory === 'earmuffs' && <path d="M5 16h4v7H5zm18 0h4v7h-4zM7 14v-3h18v3h-2v-1H9v1z" fill="#8fa9cb" />}
     {c.accessory === 'scarf' && <path d="M8 24h16v3H8zm11 3h4v5h-4" fill="#e4c86c" />}
-    <g className="character-hand"><path d="M24 26h5v3h-5z" fill={c.skin} /></g>
+    <g className="character-hand"><path d="M24 26h5v3h-5z" fill={c.skin} />{giving && <path d="M23 30h5v3h-5z" fill={c.skin} />}</g>
   </svg>
 }
 

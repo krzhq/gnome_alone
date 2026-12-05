@@ -35,6 +35,7 @@ def test_csv_preview_confirm_deduplicate_and_claim_signed_username(app):
     data['confirm'] = True
     result = client.post(path, headers=owner, json=data).json()
     assert result['confirmed']
+    assert '?start=invite_' in result['invite_link'] and 'startapp=' not in result['invite_link']
     assert result['rows'][0]['status'] == 'queued'
     assert client.get(f'/api/groups/{gid}', headers=known).status_code == 200
     # Repeating the same request cannot duplicate memberships or notifications.
@@ -42,6 +43,8 @@ def test_csv_preview_confirm_deduplicate_and_claim_signed_username(app):
     with Session(engine) as s:
         assert s.scalar(select(func.count()).select_from(main.Member)) == 2
         assert s.scalar(select(func.count()).select_from(main.Notice).where(main.Notice.kind == 'i')) == 1
+        text = s.scalar(select(main.Notice.text).where(main.Notice.kind == 'i'))
+        assert f'https://t.me/factory_test_bot?start=group_{gid}' in text
         assert s.scalar(select(func.count()).select_from(main.CorporateInvitation)) == 1
     stranger = login(50)
     assert client.get('/api/groups', headers=stranger).json() == []

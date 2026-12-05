@@ -84,8 +84,10 @@ export default function CorporateMode({ group, onClose, onDone }) {
   return <FlowSurface onClose={onClose} busy={busy} label="Импорт участников"><div className="flow-stage"><CorporateImport gid={group.id} onBusy={setBusy} onDone={onDone} /></div></FlowSurface>
 }
 
-export function LeaveGroup({ group, onClose, onLeft }) {
+export function LeaveGroup({ group, currentUserId, onClose, onLeft }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(false)
+  const [successor, setSuccessor] = useState('')
+  const deletingEmpty = group.owner && group.members.length === 1
   const complete = useRef(onLeft); complete.current = onLeft
   useEffect(() => {
     if (!done) return
@@ -96,12 +98,12 @@ export function LeaveGroup({ group, onClose, onLeft }) {
     <Px m={GIFT} s={5} /><span className="flow-eyebrow">{done ? 'SEE YOU, GNOME' : 'A LITTLE PAUSE'}</span>
     <h1>{done ? 'До новых подарков!' : 'Покинуть группу?'}</h1>
     <p className="flow-caption">{done ? 'Вы вышли из группы. Ваш профиль сохранён.' : `Вы уверены, что хотите покинуть «${group.name}»? Профиль, адрес и другие группы останутся с вами.`}</p>
-    {!done && <>{group.drawn && <p className="member-reset-warning">Жеребьёвка будет сброшена, её чаты и истории вручения удалятся. Организатору понадобится распределить участников заново.</p>}
+    {!done && <>{group.owner && !deletingEmpty && <label className="leave-successor">Передать организацию группы<select aria-label="Новый организатор" value={successor} disabled={busy} onChange={e => setSuccessor(e.target.value)}><option value="">Выберите участника</option>{group.members.filter(person => person.id !== currentUserId).map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}{deletingEmpty && <p className="member-reset-warning">Вы единственный участник. После выхода эта группа будет удалена. Ваш профиль и другие группы сохранятся.</p>}{group.drawn && <p className="member-reset-warning">Жеребьёвка будет сброшена, её чаты и истории вручения удалятся. Организатору понадобится распределить участников заново.</p>}
       {error && <p role="alert" className="flow-error">{error}</p>}
-      <button className="btn iv" disabled={busy} onClick={onClose}>Нет, остаться</button><button className="btn ol" disabled={busy} onClick={async () => {
+      <button className="btn iv" disabled={busy} onClick={onClose}>Нет, остаться</button><button className="btn ol" disabled={busy || (group.owner && !deletingEmpty && !successor)} onClick={async () => {
         if (busy) return
         setBusy(true); setError('')
-        try { await api(`/groups/${group.id}/leave`, 'POST', { confirm: true, round: group.round, reset_draw: Boolean(group.drawn) }); setDone(true) }
+        try { await api(`/groups/${group.id}/leave`, 'POST', { confirm: true, round: group.round, reset_draw: Boolean(group.drawn), new_owner: successor ? Number(successor) : null, delete_if_empty: deletingEmpty }); setDone(true) }
         catch (e) { setError(friendly(e)) } finally { setBusy(false) }
       }}>{busy ? 'Выходим…' : 'Да, покинуть группу'}</button></>}
   </div></FlowSurface>

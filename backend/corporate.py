@@ -141,7 +141,7 @@ def contacts(rows):
 def invite_notice(s, group, uid):
     m = models()
     from backend import bot
-    link = f'https://t.me/{bot.BOT_HANDLE}?startapp=group_{group.id}' if bot.BOT_HANDLE else os.getenv('APP_URL', '')
+    link = f'https://t.me/{bot.BOT_HANDLE}?start=group_{group.id}' if bot.BOT_HANDLE else os.getenv('APP_URL', '').rstrip('/') + '?group=' + str(group.id)
     m.notice(s, uid, f'Вас пригласили в группу «{group.name}»! Откройте фабрику и заполните вишлист.\n{link}', 'i')
 
 
@@ -210,5 +210,5 @@ def import_members(gid: int, data: ImportIn, u=Depends(current), s=Depends(db)):
     if data.confirm:
         s.commit()
     from backend import bot
-    link = f'https://t.me/{bot.BOT_HANDLE}?startapp={group.code}' if bot.BOT_HANDLE else os.getenv('APP_URL', '').rstrip('/') + '?join=' + group.code
+    link = f'https://t.me/{bot.BOT_HANDLE}?start=invite_{group.code}' if bot.BOT_HANDLE else os.getenv('APP_URL', '').rstrip('/') + '?join=' + group.code
     return {'rows': result, 'confirmed': data.confirm, 'invite_link': link}

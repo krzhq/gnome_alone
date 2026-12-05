@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import Modal from './Modal.jsx'
+import { FlowSurface } from './CorporateMode.jsx'
+import { Px } from './Px.jsx'
+import { FAC2, SANTA, TREE } from './sprites.js'
+import './gift-story.css'
 import Character from './Character.jsx'
 import { api } from './api.js'
 
@@ -16,18 +19,60 @@ export function GiftComposer({ group, onSent }) {
   </form></details>
 }
 
+export function GiftStoryScene({ story, phase }) {
+  const [broken, setBroken] = useState(false)
+  const prepared = Boolean(story.title || story.image)
+  return <>
+    <div className="gift-story-dots" aria-label={`Глава ${phase + 1} из 3`}>{[0, 1, 2].map(i => <i key={i} className={i <= phase ? 'read' : ''} />)}</div>
+    {phase === 0 ? <><span className="flow-eyebrow">01 / THE ELF FACTORY</span><h1>На фабрике<br />зажёгся свет</h1><div className="gift-factory-scene"><Px m={FAC2} s={10} /><i className="factory-star star-a" /><i className="factory-star star-b" /><i className="factory-star star-c" /></div><p className="flow-caption">Эльфы уже собирались пить какао, когда Санта заметил особенную посылку. На бирке было ваше имя.</p></>
+      : phase === 1 ? <><span className="flow-eyebrow">02 / SPECIAL DELIVERY</span><h1>Кто-то очень<br />ждал этого момента</h1><div className="gift-snow-route"><Px m={TREE} s={5} /><div className="gift-route-santa"><Px m={SANTA} s={9} /></div><Px m={TREE} s={4} /></div><p className="flow-caption">Санта стряхнул снежинки с шапки. «Кажется, здесь спрятан чей-то маленький секрет… Пора узнать, кто приготовил вам сюрприз!»</p></>
+        : <><span className="flow-eyebrow">03 / YOUR SECRET SANTA</span><p className="gift-from-label">Вам дарит</p><h1 className="gift-giver-name">{story.giver_name || 'Ваш Тайный Санта'}</h1>
+          <div className={'gift-final-handover' + (prepared ? ' with-present' : '')}><Character value={story.character} size={170} giving={prepared} />{prepared && <div className="gift-final-present card">{story.image && !broken && <img src={story.image} alt={story.title || 'Ваш подарок'} onError={() => setBroken(true)} />}{story.title && <strong>{story.title}</strong>}{!story.title && (!story.image || broken) && <strong>Для вас — с теплом</strong>}</div>}</div>
+          <p className="flow-caption">{prepared ? 'Вот чей секрет хранила фабрика. Этот подарок — для вас!' : 'Главный секрет раскрыт. Именно этот человек приготовил вам новогодний сюрприз.'}</p>
+          <p className="gift-screenshot-note">Можно сделать скриншот на память.<br />Закройте историю крестиком, когда захотите.</p></>}
+  </>
+}
+
+const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? 'Не удалось связаться с фабрикой. Попробуйте ещё раз.' : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
+
 export default function GiftExperience({ group, onOpened }) {
-  const [story, setStory] = useState(null), [phase, setPhase] = useState(0), [error, setError] = useState(''), shown = useRef(new Set())
-  async function show() { try { setError(''); const d = await api(`/groups/${group.id}/delivery/incoming`); if (d) { setStory(d); setPhase(0) } } catch (e) { setError(e.message) } }
+  const [story, setStory] = useState(null), [phase, setPhase] = useState(0), [error, setError] = useState('')
+  const [loading, setLoading] = useState(false), [saving, setSaving] = useState(false), [receipt, setReceipt] = useState(false)
+  const shown = useRef(new Set()), pending = useRef(false), active = useRef(true), callback = useRef(onOpened)
+  callback.current = onOpened
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
+  async function show() {
+    if (pending.current) return
+    pending.current = true; setLoading(true); setError('')
+    try {
+      const d = await api(`/groups/${group.id}/delivery/incoming`)
+      if (!active.current) return
+      if (!d) throw new Error('История ещё готовится. Попробуйте открыть её чуть позже.')
+      shown.current.add(`${group.id}:${group.round}`)
+      setStory(d); setReceipt(Boolean(d.opened)); setPhase(0)
+    } catch (e) { if (active.current) setError(friendly(e)) }
+    finally { pending.current = false; if (active.current) setLoading(false) }
+  }
   useEffect(() => {
-    const key = `${group.id}:${group.round}:${group.revealed}`
-    if (!group.gift_available || group.gift_opened || shown.current.has(key)) return
-    shown.current.add(key); show()
-  }, [group.id, group.round, group.revealed, group.gift_available, group.gift_opened])
-  async function close() { try { if (phase === 1) await api(`/groups/${group.id}/delivery/open`, 'POST', { round: group.round }); setStory(null); await onOpened() } catch (e) { setError(e.message); if (e.status === 409 || e.status === 404) { setStory(null); await onOpened() } } }
-  return <>{group.gift_available && <button className="btn iv" onClick={show}>🎁 {group.gift_opened ? 'Посмотреть историю подарка' : 'Вам подарок — открыть'}</button>}{error && <p role="alert" className="flow-error">{error}</p>}
-    {story && <Modal title="Особая доставка" onClose={() => setStory(null)}><div className={'gift-story phase-' + phase}>
-      {phase === 0 ? <><span className="flow-eyebrow">ГДЕ-ТО НА СЕВЕРЕ…</span><h1>Один гном приготовил кое-что для вас.</h1><div className="story-traveller"><Character value={story.character} size={150} /></div><p className="sub">Он прошёл через снежный лес и нашёл вашу дверь.</p><button className="btn iv" onClick={() => setPhase(1)}>Кто там? →</button></> : <><h1>{story.anonymous ? 'Твой Тайный Санта' : story.giver_name}</h1><div className="story-handover"><Character value={story.character} size={160} giving /><div className="story-present">{story.image && <img src={story.image} alt={story.title} onError={e => { e.currentTarget.style.display = 'none' }} />}<strong>{story.title}</strong></div></div><p className="sub">{story.anonymous ? 'Имя и настоящий персонаж скрыты до раскрытия пар.' : 'Вот кто подготовил этот подарок для вас!'}</p><button className="btn iv" onClick={close}>Спасибо! ✨</button></>}
-    </div></Modal>}
+    if (group.gift_available && !group.gift_opened && !shown.current.has(`${group.id}:${group.round}`)) show()
+  }, [group.id, group.round, group.gift_available, group.gift_opened])
+  async function received() {
+    if (saving || receipt) return
+    setSaving(true); setError('')
+    try {
+      await api(`/groups/${group.id}/delivery/open`, 'POST', { round: group.round })
+      if (active.current) setReceipt(true)
+      await callback.current()
+    } catch (e) { if (active.current) { setError(friendly(e)); if (e.status === 409 || e.status === 404 || e.status === 403) setStory(null) } }
+    finally { if (active.current) setSaving(false) }
+  }
+  return <>{group.gift_available && <button className="btn iv" disabled={loading} onClick={show}>{loading ? 'Открываем историю…' : group.gift_opened ? 'Посмотреть историю подарка' : 'Вам подарок — открыть историю'}</button>}
+    {error && !story && <p role="alert" className="flow-error">{error}</p>}
+    {story && <FlowSurface label="История вашего подарка" onClose={() => setStory(null)}><div className="gift-ceremony"><div className={'flow-stage gift-story-stage gift-chapter-' + phase} key={phase}>
+      <GiftStoryScene story={story} phase={phase} />
+      {phase < 2 && <button className="btn iv" onClick={() => { const next = phase + 1; setPhase(next); if (next === 2 && !receipt) received() }}>{phase === 0 ? 'Что нашли эльфы? →' : 'Кто мой Санта? →'}</button>}
+      {phase === 2 && saving && <p className="gift-receipt-status" role="status">Сохраняем получение…</p>}
+      {phase === 2 && error && <><p role="alert" className="flow-error">{error}</p>{!receipt && <button className="btn ol" disabled={saving} onClick={received}>Повторить сохранение получения</button>}</>}
+    </div></div></FlowSurface>}
   </>
 }

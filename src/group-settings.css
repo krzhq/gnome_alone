@@ -1,0 +1,10 @@
+.group-dates.card{position:relative;padding-top:35px}
+.schedule-edit{position:absolute;top:7px;right:10px;display:grid;place-items:center;width:27px;height:27px;padding:5px;border:1px solid #f3eedc25;border-radius:8px;background:#f3eedc0a;color:#b9d0b6;cursor:pointer}
+.schedule-edit svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.schedule-edit:active{transform:scale(.94)}.schedule-edit:focus-visible{outline:2px solid var(--ivory)}
+.schedule-form{text-align:left}.schedule-form label{display:block;margin:14px 0 6px;color:#b4cbb9;font-size:13px}.schedule-form input{font-size:16px;min-width:0}.schedule-form .flow-back{display:block;margin:10px auto}.schedule-form .sub{font-size:12px;line-height:1.6}
+.profile-groups{margin:20px 0}.profile-group-list{display:grid;gap:6px;max-height:36dvh;overflow:auto;scrollbar-width:none}.profile-group-list::-webkit-scrollbar{display:none}
+.profile-group-row{display:flex;align-items:center;gap:11px;width:100%;padding:12px 10px;border:1px solid transparent;border-radius:12px;color:var(--ivory);background:transparent;text-align:left;cursor:pointer;transition:background .2s,border-color .2s}
+.profile-group-row>span:nth-child(2){flex:1;min-width:0}.profile-group-row b{display:block;font-size:14px;overflow-wrap:anywhere}.profile-group-row small{display:block;margin-top:5px;font-size:11px;color:#9fbba9}
+.profile-group-row.selected{background:#bedda318;border-color:#bedda34d;box-shadow:inset 0 1px 1px #ffffff12}.profile-group-mark{width:9px;height:9px;flex:none;border-radius:50%;border:1px solid #a0bd9870}.selected>.profile-group-mark{background:#c7dcae;border-color:#c7dcae;box-shadow:0 0 10px #c7dcae45}.profile-group-row>svg{width:18px;height:18px;flex:none;fill:none;stroke:#c7dcae;stroke-width:1.6}.profile-groups>.sub{font-size:12px;line-height:1.6;margin:10px 3px}.profile-leave{margin-top:12px}
+.leave-successor{width:100%;max-width:340px;text-align:left;line-height:1.6}.leave-successor select{font-size:15px}
