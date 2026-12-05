@@ -196,10 +196,9 @@ export default function App() {
         {!gameOpen && <Snow />}
         {!gameOpen && <Garland />}
         <main className={'view' + (go ? ' go' : '') + (gameOpen ? ' game-view' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
+          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameOpen={() => setGameOpen(true)} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
         </main>
         {!gameOpen && <BottomNav tab={tab} onChange={goTab} />}
-        {!gameOpen && <button type="button" className="game-launcher" aria-label="Открыть игру Щелкунчик" title="Открыть игру" onClick={() => setGameOpen(true)}><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 17h14a5 5 0 0 1 4.7 6.8l-.6 1.5a2.8 2.8 0 0 1-4.5.9l-3.1-2.8h-7l-3.1 2.8a2.8 2.8 0 0 1-4.5-.9l-.6-1.5A5 5 0 0 1 9 17Z"/><path d="M11 19v6M8 22h6M22 21h.1M25 24h.1"/></svg></button>}
         {!gameOpen && <Garland bottom />}
         {storms.map((id) => <Storm key={id} />)}
         {toasts.map((t) => (

@@ -47,7 +47,7 @@ def test_api_and_webhook_share_startup_health_and_shutdown(monkeypatch):
 
         async def post(self, url, *, json):
             calls.append((url.rsplit('/', 1)[1], json))
-            return httpx.Response(200, json={'ok': True, 'result': True})
+            return httpx.Response(200, json={'ok': True, 'result': {'id': 123, 'username': 'factory_bot'} if url.endswith('/getMe') else True})
 
     monkeypatch.setattr(main, 'worker', scheduler)
     monkeypatch.setattr(bot.httpx, 'AsyncClient', TelegramClient)
@@ -66,15 +66,20 @@ def test_api_and_webhook_share_startup_health_and_shutdown(monkeypatch):
         assert reply['reply_markup']['inline_keyboard'][0][0]['web_app']['url'] == 'https://mini.example'
         assert client.post(path, json={'update_id': 124}, headers=headers).json() == {'ok': True}
         assert client.get('/health').status_code == 200
-        assert [name for name, _ in calls] == ['setChatMenuButton', 'setWebhook']
-        webhook = calls[1][1]
+        expected = ['getMe', 'setChatMenuButton', 'setMyCommands', 'setMyCommands', 'setWebhook']
+        assert [name for name, _ in calls] == expected
+        group_commands = calls[3][1]
+        assert group_commands['scope'] == {'type': 'all_group_chats'}
+        assert 'bind' not in {item['command'] for item in group_commands['commands']}
+        assert {'creategroup', 'advent', 'help', 'unbind'} <= {item['command'] for item in group_commands['commands']}
+        webhook = calls[4][1]
         assert webhook['url'] == 'https://api.onrender.com/api/telegram/webhook'
         assert webhook['secret_token'] == hashlib.sha256(os.environ['TELEGRAM_WEBHOOK_SECRET'].encode()).hexdigest()
         assert webhook['drop_pending_updates'] is False
-        assert webhook['allowed_updates'] == ['message']
+        assert webhook['allowed_updates'] == ['message', 'my_chat_member', 'chat_member']
     assert started == [True] and stopped == [True]
     # Never poll or delete the webhook on shutdown; free-service wakeups keep working.
-    assert [name for name, _ in calls] == ['setChatMenuButton', 'setWebhook']
+    assert [name for name, _ in calls] == expected
     monkeypatch.setenv('BOT_MODE', 'disabled')
     assert TestClient(main.app).post(bot.WEBHOOK_PATH, json={}).status_code == 404
 

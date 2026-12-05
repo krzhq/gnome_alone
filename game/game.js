@@ -1,3 +1,5 @@
+import './theme.js'
+
 (() => {
 'use strict';
 

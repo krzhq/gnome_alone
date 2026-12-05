@@ -13,7 +13,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field, HttpUrl
-from sqlalchemy import create_engine, String, Integer, BigInteger, Text, ForeignKey, UniqueConstraint, select, delete, Uuid, inspect, text, func
+from sqlalchemy import create_engine, String, Integer, BigInteger, Text, ForeignKey, UniqueConstraint, select, delete, Uuid, inspect, text, func, or_
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 from backend.draw import draw_pairs
@@ -113,6 +113,52 @@ class TelegramGroupLink(Base):
     chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     group: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), index=True)
     linked_by: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+
+
+class TelegramChat(Base):
+    __tablename__ = 'telegram_chats'
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), default='Друзья фабрики')
+    added_by: Mapped[int] = mapped_column(BigInteger, default=0)
+    active: Mapped[int] = mapped_column(default=1)
+    member_count: Mapped[int] = mapped_column(default=0)
+    setup_complete: Mapped[int] = mapped_column(default=0)
+    advent_enabled: Mapped[int] = mapped_column(default=0)
+    advent_started_by: Mapped[int] = mapped_column(BigInteger, default=0)
+    timezone: Mapped[str] = mapped_column(String(64), default='Asia/Qyzylorda')
+    next_send_at: Mapped[str | None] = mapped_column(ISODateTime(), nullable=True)
+    unbind_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    unbind_until: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class TelegramChatMember(Base):
+    __tablename__ = 'telegram_chat_members'
+    chat_id: Mapped[int] = mapped_column(ForeignKey('telegram_chats.chat_id', ondelete='CASCADE'), primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    active: Mapped[int] = mapped_column(default=1)
+
+
+class TelegramUpdate(Base):
+    __tablename__ = 'telegram_updates'
+    update_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created: Mapped[int] = mapped_column(BigInteger)
+
+
+class AdventDelivery(Base):
+    __tablename__ = 'advent_deliveries'
+    __table_args__ = (UniqueConstraint('chat_id', 'day', 'telegram_id'),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey('telegram_chats.chat_id', ondelete='CASCADE'))
+    telegram_id: Mapped[int] = mapped_column(BigInteger)
+    user: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    day: Mapped[str] = mapped_column(String(10))
+    scheduled_at: Mapped[str] = mapped_column(ISODateTime())
+    phrase: Mapped[int] = mapped_column()
+    status: Mapped[str] = mapped_column(String(12), default='pending')
+    attempts: Mapped[int] = mapped_column(default=0)
+    lease_until: Mapped[int] = mapped_column(BigInteger, default=0)
+    sent_at: Mapped[str | None] = mapped_column(ISODateTime(), nullable=True)
 
 
 class Member(Base):
@@ -274,6 +320,10 @@ def notice(s, uid, text, kind):
 def perform_draw(s, g, manual=False):
     if g.drawn:
         raise HTTPException(409, 'Жеребьёвка уже проведена')
+    linked = s.scalar(select(TelegramGroupLink).where(TelegramGroupLink.group == g.id))
+    chat = s.get(TelegramChat, linked.chat_id) if linked else None
+    if chat and not chat.setup_complete:
+        raise HTTPException(409, 'Сначала организатор должен настроить бюджет и даты группы из Telegram-чата.')
     state = draw_state(s, g.id)
     if not state.ready and not manual:
         raise HTTPException(409, 'Сначала завершите настройку исключений')
@@ -295,6 +345,13 @@ def perform_draw(s, g, manual=False):
 async def worker():
     while True:
         try:
+            from backend.group_chat import advent_tick
+            if TOKEN:
+                try:
+                    await advent_tick()
+                except Exception:
+                    import logging
+                    logging.exception('Advent job failed')
             if supabase_auth.enabled():
                 await asyncio.to_thread(cleanup_auth_deletions)
             with Session(engine) as s:
@@ -391,72 +448,12 @@ async def telegram_webhook(update: dict, x_telegram_bot_api_secret_token: str = 
         raise HTTPException(403, 'Invalid webhook secret')
     # Telegram executes sendMessage from a JSON webhook response. No polling,
     # extra process or second outbound request is needed to answer /start.
-    return bot.start_reply(update, os.environ['APP_URL']) or telegram_command_reply(update) or {'ok': True}
+    return bot.start_reply(update, os.environ['APP_URL']) or await telegram_command_reply(update) or {'ok': True}
 
 
-def telegram_command_reply(update: dict):
-    """Handle explicit group commands without ever exposing the draw mapping."""
-    message = update.get('message') if isinstance(update, dict) else None
-    if not isinstance(message, dict):
-        return None
-    chat, sender, raw = message.get('chat'), message.get('from'), message.get('text')
-    if not isinstance(chat, dict) or not isinstance(chat.get('id'), int) or not isinstance(sender, dict) or not isinstance(sender.get('id'), int) or not isinstance(raw, str):
-        return None
-    parts = raw.strip().split(maxsplit=1)
-    if not parts or not parts[0].startswith('/'):
-        return None
-    command = parts[0].split('@', 1)[0][1:].casefold()
-    args = parts[1].strip().split() if len(parts) > 1 else []
-    aliases = {'статистика': 'stats', 'statistika': 'stats'}
-    command = aliases.get(command, command)
-    if command not in {'bind', 'stats', 'help', 'start', 'unbind'}:
-        return None
-    chat_id = chat['id']
-    def answer(text):
-        return {'method': 'sendMessage', 'chat_id': chat_id, 'text': text}
-    if chat.get('type') not in ('group', 'supergroup'):
-        return answer('Добавьте бота в группу и используйте команды там: /bind КОД и /stats.')
-    with Session(engine) as s:
-        user = s.scalar(select(User).where(User.telegram == str(sender['id'])))
-        link = s.get(TelegramGroupLink, chat_id)
-        if command in {'help', 'start'}:
-            return answer('Команды Тайного Санты:\n/bind КОД — привязать вашу группу (только создатель группы в приложении)\n/stats — статистика жеребьёвки\n/unbind — отвязать группу')
-        if command == 'bind':
-            if not args:
-                return answer('Напишите код группы: /bind КОД')
-            if not user:
-                return answer('Сначала войдите в приложение через Telegram, затем повторите привязку.')
-            group = s.scalar(select(Group).where(Group.code == args[0].strip().upper()))
-            if not group or group.owner != user.id:
-                return answer('Не удалось привязать группу. Проверьте код и убедитесь, что вы создатель этой группы.')
-            if link and link.group != group.id:
-                current = s.get(Group, link.group)
-                if not current or current.owner != user.id:
-                    return answer('Эта Telegram-группа уже привязана другим владельцем.')
-                link.group, link.linked_by = group.id, user.id
-            elif link:
-                link.linked_by = user.id
-            else:
-                s.add(TelegramGroupLink(chat_id=chat_id, group=group.id, linked_by=user.id))
-            s.commit()
-            return answer(f'Группа «{group.name}» привязана. Статистика доступна командой /stats.')
-        if not link:
-            return answer('Сначала привяжите группу командой /bind КОД.')
-        group = s.get(Group, link.group)
-        if command == 'unbind':
-            if not user or not group or group.owner != user.id:
-                return answer('Отвязать группу может только её создатель в приложении.')
-            s.delete(link)
-            s.commit()
-            return answer('Telegram-группа отвязана.')
-        members = s.scalar(select(func.count()).select_from(Member).where(Member.group == link.group)) or 0
-        pairs = s.scalars(select(Pair).where(Pair.group == link.group)).all()
-        bought = sum(bool(pair.bought) for pair in pairs)
-        received = sum(bool(pair.received) for pair in pairs)
-        prepared = s.scalar(select(func.count()).select_from(Delivery).join(Pair, Delivery.pair == Pair.id).where(Pair.group == link.group)) or 0
-        state = 'жеребьёвка проведена' if group and group.drawn else 'жеребьёвка ещё не проведена'
-        reveal = 'результаты раскрыты' if group and group.revealed else 'результаты ещё скрыты'
-        return answer(f'📊 {group.name if group else "Группа"}\nУчастников: {members}\nСтатус: {state}\nПодарок отмечен как купленный: {bought}/{len(pairs)}\nПодарок подготовлен к вручению: {prepared}/{len(pairs)}\nПолучение подтверждено: {received}/{len(pairs)}\n{reveal}')
+async def telegram_command_reply(update: dict):
+    from backend.group_chat import handle_update
+    return await handle_update(update)
 
 
 class AuthIn(BaseModel):
@@ -561,6 +558,9 @@ def auth(data: AuthIn, s: Session = Depends(db)):
         p = Profile(user=u.id)
         s.add(p)
     p.username = username
+    if data.init_data:
+        from backend.group_chat import enroll_launch
+        asyncio.run(enroll_launch(s, u, data.init_data))
     if supabase_auth.enabled():
         # Retry-safe lookup if Auth creation succeeded but the app transaction did not.
         auth_id = u.auth_user_id or s.scalar(text('SELECT id FROM public.profiles WHERE telegram_id = :tid'), {'tid': tid})
@@ -581,6 +581,9 @@ def resume(data: AuthIn, authorization: str = Header(default=''), u=Depends(curr
     tid, name, avatar, username = telegram_identity(data)
     if tid != u.telegram:
         raise HTTPException(401, 'Сессия принадлежит другому Telegram-аккаунту')
+    if data.init_data:
+        from backend.group_chat import enroll_launch
+        asyncio.run(enroll_launch(s, u, data.init_data))
     raw = authorization.removeprefix('Bearer ')
     if supabase_auth.enabled():
         u.name, u.avatar = name, avatar
@@ -656,6 +659,34 @@ class GroupIn(BaseModel):
     setup_pending: bool = False
 
 
+def telegram_group_state(s, gid):
+    link = s.scalar(select(TelegramGroupLink).where(TelegramGroupLink.group == gid))
+    chat = s.get(TelegramChat, link.chat_id) if link else None
+    return {'telegram_chat': bool(chat and chat.active),
+            'chat_setup_required': bool(chat and not chat.setup_complete),
+            'chat_members_known': s.scalar(select(func.count()).select_from(TelegramChatMember).where(TelegramChatMember.chat_id == chat.chat_id, TelegramChatMember.active == 1)) if chat else 0,
+            'chat_member_count': max(0, chat.member_count - 1) if chat else 0}
+
+
+@app.put('/api/groups/{gid}/settings')
+def configure_group(gid: int, data: GroupIn, u=Depends(current), s=Depends(db)):
+    group, _ = member(s, gid, u.id, True)
+    if group.drawn:
+        raise HTTPException(409, 'После жеребьёвки менять настройки обмена нельзя.')
+    if not data.draw_at.tzinfo or not data.gift_at.tzinfo or data.gift_at <= data.draw_at:
+        raise HTTPException(422, 'Дата вручения должна быть позже жеребьёвки; укажите часовой пояс.')
+    group.name, group.budget = data.name, data.budget
+    group.draw_at, group.gift_at = data.draw_at.isoformat(), data.gift_at.isoformat()
+    link = s.scalar(select(TelegramGroupLink).where(TelegramGroupLink.group == gid))
+    chat = s.get(TelegramChat, link.chat_id) if link else None
+    if chat:
+        chat.setup_complete = 1
+    state = draw_state(s, gid)
+    state.ready, state.error = int(not data.setup_pending), ''
+    s.commit()
+    return {'ok': True}
+
+
 @app.post('/api/groups')
 def create(data: GroupIn, u=Depends(current), s=Depends(db)):
     if not data.draw_at.tzinfo or not data.gift_at.tzinfo or data.gift_at <= data.draw_at:
@@ -671,7 +702,7 @@ def create(data: GroupIn, u=Depends(current), s=Depends(db)):
 
 @app.get('/api/groups')
 def groups(u=Depends(current), s=Depends(db)):
-    return [{'id': g.id, 'name': g.name} for g in s.scalars(select(Group).join(Member, Member.group == Group.id).where(Member.user == u.id))]
+    return [{'id': g.id, 'name': g.name, 'owner': g.owner == u.id, **telegram_group_state(s, g.id)} for g in s.scalars(select(Group).join(Member, Member.group == Group.id).where(Member.user == u.id).order_by(Group.id.desc()))]
 
 
 class JoinIn(BaseModel):
@@ -711,7 +742,7 @@ def group(gid: int, u=Depends(current), s=Depends(db)):
     runtime = draw_runtime(s, gid, persist=False)
     round_number = runtime.version
     published = bool(g.revealed and s.scalar(select(Group.revealed).where(Group.id == gid)))
-    return {'id': g.id, 'name': g.name, 'budget': g.budget, 'draw_at': g.draw_at, 'gift_at': g.gift_at, 'code': g.code, 'owner': g.owner == u.id, 'drawn': bool(g.drawn), 'revealed': published, 'round': round_number, 'drawn_at': runtime.performed_at, 'setup_pending': not bool(state.ready), 'draw_error': state.error, 'members': [{'id': x.user, 'name': s.get(User, x.user).name, 'ready': bool(json.loads(x.wishlist)), 'avatar': s.get(User, x.user).avatar, 'character': character(s, x.user)} for x in members], 'wishlist': json.loads(m.wishlist), 'avoid': m.avoid, 'recipient': recipient, 'received': bool(incoming and incoming.received), 'gift_available': bool(incoming_record and published), 'gift_opened': bool(incoming_record and incoming_record.opened), 'progress': {'bought': sum(p.bought for p in pairs), 'received': sum(p.received for p in pairs), 'total': len(members), 'prepared': prepared}, 'exclusions': [{'a': e.a, 'b': e.b} for e in s.scalars(select(Exclusion).where(Exclusion.group == gid))] if g.owner == u.id else [], 'pairs': []}
+    return {'id': g.id, 'name': g.name, 'budget': g.budget, 'draw_at': g.draw_at, 'gift_at': g.gift_at, 'code': g.code, 'owner': g.owner == u.id, 'drawn': bool(g.drawn), 'revealed': published, 'round': round_number, 'drawn_at': runtime.performed_at, 'setup_pending': not bool(state.ready), 'draw_error': state.error, 'members': [{'id': x.user, 'name': s.get(User, x.user).name, 'ready': bool(json.loads(x.wishlist)), 'avatar': s.get(User, x.user).avatar, 'character': character(s, x.user)} for x in members], 'wishlist': json.loads(m.wishlist), 'avoid': m.avoid, 'recipient': recipient, 'received': bool(incoming and incoming.received), 'gift_available': bool(incoming_record and published), 'gift_opened': bool(incoming_record and incoming_record.opened), 'progress': {'bought': sum(p.bought for p in pairs), 'received': sum(p.received for p in pairs), 'total': len(members), 'prepared': prepared}, 'exclusions': [{'a': e.a, 'b': e.b} for e in s.scalars(select(Exclusion).where(Exclusion.group == gid))] if g.owner == u.id else [], 'pairs': [], **telegram_group_state(s, gid)}
 
 
 class WishItem(BaseModel):
@@ -1033,6 +1064,17 @@ def remove(u=Depends(current), s=Depends(db)):
     s.execute(delete(Profile).where(Profile.user == u.id))
     s.execute(delete(Delivery).where(Delivery.pair.in_(select(Pair.id).where(Pair.giver == u.id))))
     s.execute(delete(Message).where(Message.sender == u.id))
+    s.execute(delete(AdventDelivery).where(AdventDelivery.user == u.id))
+    s.execute(delete(TelegramChatMember).where(TelegramChatMember.user == u.id))
+    if u.telegram.isdecimal():
+        tid = int(u.telegram)
+        for chat in s.scalars(select(TelegramChat).where(or_(TelegramChat.added_by == tid, TelegramChat.advent_started_by == tid, TelegramChat.unbind_by == tid))):
+            if chat.added_by == tid:
+                chat.added_by = 0
+            if chat.advent_started_by == tid:
+                chat.advent_started_by = 0
+            if chat.unbind_by == tid:
+                chat.unbind_by, chat.unbind_until = None, 0
     for archive in s.scalars(select(DrawArchive)):
         payload = json.loads(archive.payload)
         for pair in payload:

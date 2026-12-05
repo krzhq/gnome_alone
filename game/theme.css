@@ -1,0 +1,27 @@
+/* Only the game iframe's interface. The canvas and game mechanics stay intact. */
+:root{--gold:#b3d3a0;--gold2:#5fb67f;--night:#0e2a1e;--night2:#143523;--line:#f3eedc28;--ivory:#f3eedc}
+.screen{color:var(--ivory);background:rgba(14,42,30,.2);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.screen .card{width:min(92vw,390px);padding:30px 24px 24px;border-radius:22px;border:1px solid #f3eedc20;background:linear-gradient(145deg,#173c2bd9,#0e2a1ee6);box-shadow:inset 2px 2px 1px -1px #ffffff70,inset -1.5px -1.5px 1px -1px #ffffff30,inset 0 0 28px #f3eedc08,0 18px 45px #0005;backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);scrollbar-width:none}
+.screen .card::-webkit-scrollbar,.leader-list::-webkit-scrollbar{display:none}
+.screen .card::before,.screen .card::after{display:none}
+.screen .title{font-family:'Press Start 2P',monospace;font-size:clamp(19px,5.6vw,25px);line-height:1.65;letter-spacing:-1px;margin:8px 0;background:repeating-linear-gradient(135deg,#f3eedc 0px,#f3eedc 10px,#d6402f 10px,#d6402f 16px,#f3eedc 16px,#f3eedc 24px);background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none}
+.screen .subtitle{font:600 18px/1.3 Inter,sans-serif;letter-spacing:-.04em;color:#b3d3a0;margin-bottom:16px}
+.screen .story,.screen .cause{font:400 14px/1.65 Inter,sans-serif;color:#b6c8bc;margin:0 0 18px;letter-spacing:-.02em}
+.screen .best{font:600 14px/1.4 Inter,sans-serif;border:1px solid #f3eedc14;background:#f3eedc08;color:var(--ivory);border-radius:12px;padding:10px 14px;box-shadow:inset 1px 1px 1px #ffffff18;margin-bottom:20px}
+.screen .btn{font-family:Inter,sans-serif;letter-spacing:-.025em;touch-action:manipulation}
+.screen .btn-main{padding:15px 18px;font-size:16px;font-weight:600;border-radius:12px;background:var(--ivory);color:#0a0a0a;box-shadow:inset 0 1px 0 #fff8,0 4px 12px #0002;animation:none;transition:transform .16s,background .16s}
+.screen .btn-main::after{display:none}
+.screen .btn-main:active{transform:scale(.98);box-shadow:none;background:#dcebc9}
+.screen .btn-sec{font-size:14px;font-weight:500;padding:13px 16px;border:1px solid #f3eedc18;border-radius:12px;background:#f3eedc0d;color:var(--ivory);box-shadow:inset 1px 1px 1px #ffffff25,inset -1px -1px 1px #ffffff10;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.screen .btn-link{font-size:13px;font-weight:500;color:#9fbba9}
+.screen .hint{font:400 12px/1.8 Inter,sans-serif;color:#8eae9c;margin-top:18px;letter-spacing:-.02em}.screen .hint b{font-weight:600;color:#c9d8cd}
+.screen .over-title{font:600 30px/1.2 Inter,sans-serif;letter-spacing:-.055em;color:var(--ivory);text-shadow:none;margin:0 0 12px}
+.screen .stat{background:#f3eedc07;border:1px solid #f3eedc15;border-radius:13px;padding:13px 10px}.screen .stat span{font:500 11px/1.5 Inter,sans-serif;text-transform:none;letter-spacing:0;color:#9fbba9}.screen .stat b{font:600 24px/1.4 Inter,sans-serif;color:var(--ivory)}
+.screen .stat.big{background:#5fb67f12;border-color:#b3d3a033}.screen .stat.big b{font-size:42px;color:#b3d3a0;text-shadow:none}
+.screen .record{font:600 12px/1.5 Inter,sans-serif;border-radius:10px;background:#b3d3a0;color:#0e2a1e;box-shadow:none;animation:none}
+.screen .leader-tabs{border:1px solid #f3eedc10;border-radius:12px;background:#0a0a0a35}.screen .leader-tabs button{font-family:Inter,sans-serif;font-weight:500;border-radius:9px}.screen .leader-tabs button.on{color:var(--ivory);background:#f3eedc12;box-shadow:inset 1px 1px 1px #ffffff20}
+.screen .leader-list{scrollbar-width:none}.screen .leader-list li{font-family:Inter,sans-serif;letter-spacing:-.02em}.screen .leader-rank,.screen .leader-score{font-weight:600}.screen .leader-note{font:400 12px/1.5 Inter,sans-serif;color:#9fbba9}
+.screen .garland{top:0;opacity:.6;left:26px;right:26px}.screen .garland i{width:5px;height:8px;animation:none;box-shadow:0 0 5px var(--c)}.screen .garland::before{border-color:#9fbba950}
+.pill,.icon-btn,.ob-pill,#btnJump,#toast{font-family:Inter,sans-serif!important;border-color:#9fbba93d!important;background:rgba(14,42,30,.75)!important;box-shadow:inset 1px 1px 1px #ffffff25,0 6px 20px #0003!important;color:var(--ivory)!important}
+.arcade-label{font:400 8px/1.7 'Press Start 2P',monospace;letter-spacing:1px;color:#9fbba9;margin-bottom:8px}
+@media(prefers-reduced-motion:reduce){.screen,.screen *{animation:none!important;transition:none!important}}

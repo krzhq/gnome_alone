@@ -1,6 +1,10 @@
 ﻿# Gnome Alone
 React + Vite / FastAPI + SQLAlchemy / PostgreSQL.
 
+Telegram group commands, Advent wishes, migration and game UI changes:
+[CHAT_ADVENT.md](CHAT_ADVENT.md). Existing Supabase projects must run
+[supabase_chat_advent_migration.sql](supabase_chat_advent_migration.sql) before deployment.
+
 Production deployment on **Vercel + Render + Supabase**: see [DEPLOYMENT.md](DEPLOYMENT.md).
 Run [supabase_init.sql](supabase_init.sql) in Supabase SQL Editor before starting Render.
 The production Auth provider and schema initialization differ from the local preview below.

@@ -50,7 +50,7 @@ def test_full_exchange_and_privacy():
     for h in users[:3]:
         g = client.get(path, headers=h).json()
         assert g['pairs'] == []
-        assert set(g['recipient']) == {'name', 'avatar', 'wishlist', 'avoid', 'bought', 'received'}
+        assert set(g['recipient']) == {'name', 'avatar', 'character', 'wishlist', 'avoid', 'bought', 'received'}
         assert client.post(path + '/chat/gift', headers=h, json={'text': 'Hello'}).status_code == 200
         assert client.put(path + '/status/bought', headers=h, json={'value': True}).status_code == 200
     for h in users[:3]:

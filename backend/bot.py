@@ -10,6 +10,15 @@ from dotenv import load_dotenv
 
 load_dotenv()
 WEBHOOK_PATH = '/api/telegram/webhook'
+BOT_HANDLE = os.getenv('BOT_USERNAME', '').lstrip('@')
+GROUP_COMMANDS = [
+    {'command': 'creategroup', 'description': 'Создать обмен для этого чата'},
+    {'command': 'advent', 'description': 'Ежедневные пожелания участникам'},
+    {'command': 'stats', 'description': 'Общий прогресс обмена'},
+    {'command': 'unbind', 'description': 'Отвязать чат с подтверждением'},
+    {'command': 'help', 'description': 'Краткая помощь'},
+]
+UPDATE_TYPES = ['message', 'my_chat_member', 'chat_member']
 
 
 def webhook_enabled():
@@ -59,19 +68,21 @@ def start_reply(update, app_url):
 async def configure_webhook():
     """Retry setup without delaying HTTP startup (including Render cold starts)."""
     token, app_url, webhook_url, secret = webhook_config()
+    global BOT_HANDLE
     async with httpx.AsyncClient(timeout=15) as client:
         while True:
             try:
+                me = await client.post(f'https://api.telegram.org/bot{token}/getMe', json={})
+                identity = me.json().get('result')
+                if not me.is_success or not me.json().get('ok') or not isinstance(identity, dict):
+                    raise ValueError('Cannot load bot identity')
+                BOT_HANDLE = identity.get('username', BOT_HANDLE)
                 for method, payload in [
                     ('setChatMenuButton', {'menu_button': {'type': 'web_app', 'text': 'Gnome Alone', 'web_app': {'url': app_url}}}),
-                    ('setMyCommands', {'commands': [
-                        {'command': 'bind', 'description': 'Привязать группу по коду'},
-                        {'command': 'stats', 'description': 'Статистика Тайного Санты'},
-                        {'command': 'unbind', 'description': 'Отвязать группу'},
-                        {'command': 'help', 'description': 'Помощь по командам'},
-                    ]}),
+                    ('setMyCommands', {'commands': [{'command': 'start', 'description': 'Открыть Mini App'}, {'command': 'help', 'description': 'Краткая помощь'}]}),
+                    ('setMyCommands', {'scope': {'type': 'all_group_chats'}, 'commands': GROUP_COMMANDS}),
                     ('setWebhook', {'url': webhook_url, 'secret_token': secret,
-                                    'allowed_updates': ['message'], 'max_connections': 4,
+                                    'allowed_updates': UPDATE_TYPES, 'max_connections': 4,
                                     'drop_pending_updates': False}),
                 ]:
                     response = await client.post(f'https://api.telegram.org/bot{token}/{method}', json=payload)
@@ -102,18 +113,17 @@ async def main():
         result = await client.post(base + 'setChatMenuButton', json={'menu_button': {'type': 'web_app', 'text': 'Gnome Alone', 'web_app': {'url': app_url}}})
         if not result.is_success or not result.json().get('ok'):
             raise RuntimeError('Cannot configure bot menu')
-        result = await client.post(base + 'setMyCommands', json={'commands': [
-            {'command': 'bind', 'description': 'Привязать группу по коду'},
-            {'command': 'stats', 'description': 'Статистика Тайного Санты'},
-            {'command': 'unbind', 'description': 'Отвязать группу'},
-            {'command': 'help', 'description': 'Помощь по командам'},
-        ]})
+        global BOT_HANDLE
+        identity = await client.post(base + 'getMe', json={})
+        if identity.is_success:
+            BOT_HANDLE = identity.json().get('result', {}).get('username', BOT_HANDLE)
+        result = await client.post(base + 'setMyCommands', json={'commands': GROUP_COMMANDS})
         if not result.is_success or not result.json().get('ok'):
             raise RuntimeError('Cannot configure bot commands')
         offset = 0
         while True:
             try:
-                response = await client.post(base + 'getUpdates', json={'offset': offset, 'timeout': 25})
+                response = await client.post(base + 'getUpdates', json={'offset': offset, 'timeout': 25, 'allowed_updates': UPDATE_TYPES})
                 data = response.json()
                 if response.status_code == 409:
                     raise RuntimeError('Telegram polling conflict: another poller or webhook is active')
@@ -123,7 +133,7 @@ async def main():
                 for update in data.get('result', []):
                     offset = update['update_id'] + 1
                     from backend.main import telegram_command_reply
-                    reply = start_reply(update, app_url) or telegram_command_reply(update)
+                    reply = start_reply(update, app_url) or await telegram_command_reply(update)
                     if reply:
                         reply.pop('method')
                         await client.post(base + 'sendMessage', json=reply)

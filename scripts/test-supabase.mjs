@@ -42,6 +42,18 @@ try {
   `)
   // Rerun after inserting data, including Auth backfill and policies.
   await db.exec(sql)
+  const migration = await readFile(new URL('../supabase_chat_advent_migration.sql', import.meta.url), 'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  assert.equal((await db.query('select * from public.users')).rows.length, 2, 'migration preserves users')
+  assert.equal((await db.query('select * from public.groups')).rows.length, 1, 'migration preserves exchanges')
+  await db.exec(`
+    insert into public.telegram_chats(chat_id,title) values(-100123,'Friends');
+    insert into public.telegram_chat_members(chat_id,telegram_id,"user") values(-100123,100,1);
+    insert into public.advent_deliveries(chat_id,telegram_id,"user",day,scheduled_at,phrase) values(-100123,100,1,'2026-12-05',now(),42);
+  `)
+  await db.exec(migration)
+  assert.equal((await db.query('select * from public.advent_deliveries')).rows.length, 1, 'rerun preserves scheduled wishes')
   await db.exec(`set role authenticated; set request.jwt.claim.sub = '${first}';`)
   for (const table of ['profiles', 'users', 'members']) {
     const rows = await db.query(`select * from public.${table}`)
@@ -49,7 +61,7 @@ try {
   }
   await db.exec(`update public.profiles set full_name='Mine' where id='${first}'`)
   await assert.rejects(db.exec(`update public.profiles set telegram_id='200'`), /permission denied/)
-  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs']) {
+  for (const table of ['pairs', 'messages', 'groups', 'sessions', 'draw_archives', 'auth_deletion_jobs', 'telegram_chats', 'telegram_chat_members', 'advent_deliveries', 'telegram_updates']) {
     await assert.rejects(db.exec(`select * from public.${table}`), /permission denied/)
   }
   await db.exec(`reset role; set role anon`)

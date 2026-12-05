@@ -6,10 +6,13 @@ import GiftExperience, { GiftComposer } from './GiftExperience.jsx'
 import GiftSuggestions from './GiftSuggestions.jsx'
 import GroupSwitcher from './GroupSwitcher.jsx'
 import Onboarding from './Onboarding.jsx'
+import ChatGroupSetup from './ChatGroupSetup.jsx'
+import { Px } from './Px.jsx'
+import { GIFT } from './sprites.js'
 import WishProduct, { ProductImport, ManualProductFields } from './WishProduct.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { api, login, clearLogin } from './api'
-export default function Exchange({ tab, gameOpen, onGameClose, hero, art, toast, onUpdate, sleigh, onHome, reduceMotion, onReduceMotionChange }) {
+export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero, art, toast, onUpdate, sleigh, onHome, reduceMotion, onReduceMotionChange }) {
   const [booting, setBooting] = useState(true), [flow, setFlow] = useState('')
   const [authCode, setAuthCode] = useState('')
   const [me, setMe] = useState(null), [groups, setGroups] = useState([]), [gid, setGid] = useState(null)
@@ -37,9 +40,12 @@ export default function Exchange({ tab, gameOpen, onGameClose, hero, art, toast,
         await Promise.all([login(), new Promise(resolve => setTimeout(resolve, 800))])
         const [user, list] = await Promise.all([api('/me'), api('/groups')])
         if (!active) return
-        setMe(user); setGroups(list); setGid(list[0]?.id || null)
+        const launch = window.Telegram?.WebApp?.initDataUnsafe?.start_param || ''
+        const target = /^group_(\d+)$/.exec(launch)?.[1] || new URLSearchParams(location.search).get('group')
+        const selected = list.find(item => String(item.id) === target) || list.find(item => item.owner && item.chat_setup_required) || list[0]
+        setMe(user); setGroups(list); setGid(selected?.id || null)
         setFlow(list.length ? '' : 'welcome')
-        const invite = window.Telegram?.WebApp?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('join')
+        const invite = (!/^group_\d+$/.test(launch) && launch) || new URLSearchParams(location.search).get('join')
         if (invite) {
           const joined = await api('/groups/join', 'POST', { code: invite })
           if (active) { setGid(joined.id); await refresh(joined.id); setFlow('') }
@@ -108,13 +114,16 @@ export default function Exchange({ tab, gameOpen, onGameClose, hero, art, toast,
     {g && tab === 0 && <>
       {g.drawn && <div className="ban draw-complete-banner"><span>Жеребьёвка проведена</span><time>{g.drawn_at ? new Date(g.drawn_at).toLocaleString('ru-RU') : ''}</time></div>}
       {hero(<span className="candy-title">{g.name}</span>, 'Тайный Санта', art)}
-      <div className="card row"><div className="stat"><b>{g.budget.toLocaleString()} ₸</b><span>бюджет</span></div><div className="stat"><b>{g.drawn ? (g.drawn_at ? date(g.drawn_at) : 'Проведена') : date(g.draw_at)}</b><span>{g.drawn ? 'жеребьёвка проведена' : 'жеребьёвка'}</span></div><div className="stat"><b>{date(g.gift_at)}</b><span>вручение</span></div></div>
+      {g.owner && g.chat_setup_required && <ChatGroupSetup key={g.id} group={g} onSaved={refresh} />}
+      {!g.owner && g.chat_setup_required && <div className="card" role="status">Организатор ещё настраивает бюджет и даты обмена. Ваше место в группе уже сохранено.</div>}
+      {g.telegram_chat && <p className="sub">Из Telegram-чата добавлено: {g.chat_members_known}{g.chat_member_count > 0 ? ` · в чате около ${g.chat_member_count} участников` : ''}. Молчавшим участникам достаточно один раз написать в чате до жеребьёвки.</p>}
+      {!g.chat_setup_required && <div className="card row"><div className="stat"><b>{g.budget.toLocaleString()} ₸</b><span>бюджет</span></div><div className="stat"><b>{g.drawn ? (g.drawn_at ? date(g.drawn_at) : 'Проведена') : date(g.draw_at)}</b><span>{g.drawn ? 'жеребьёвка проведена' : 'жеребьёвка'}</span></div><div className="stat"><b>{date(g.gift_at)}</b><span>вручение</span></div></div>}
       <GroupProgress group={g} onRefresh={refresh} />
       {sleigh?.(g.progress.bought, g.progress.total)}
-      <h2>Участники</h2><div className="card">{g.members.map((p, i) => <div className="pl" key={p.id}><Character value={p.character} size={42} /><div>{p.name}</div><span className={'chip ' + (p.ready ? 'ok' : '')}>{p.ready ? 'вишлист готов' : 'ждём'}</span></div>)}</div>
+      <div className="home-game-row"><h2>Участники</h2><button type="button" className="home-game-button" aria-label="Играть в Снежный экспресс" title="Снежный экспресс" onClick={onGameOpen}><Px m={GIFT} s={2} /></button></div><div className="card">{g.members.map((p, i) => <div className="pl" key={p.id}><Character value={p.character} size={42} /><div>{p.name}</div><span className={'chip ' + (p.ready ? 'ok' : '')}>{p.ready ? 'вишлист готов' : 'ждём'}</span></div>)}</div>
       <button className="btn iv" onClick={() => run(async () => { await navigator.clipboard.writeText(g.code); toast('Код скопирован') })}>Код: {g.code}</button>
       <button className="btn ol" onClick={() => run(async () => { await navigator.clipboard.writeText(`${location.origin}/?join=${g.code}`); toast('Ссылка скопирована') })}>Скопировать ссылку</button>
-      {g.owner && !g.drawn && <DrawPanel group={g} onRefresh={refresh} />}
+      {g.owner && !g.drawn && !g.chat_setup_required && <DrawPanel group={g} onRefresh={refresh} />}
 
 
 
