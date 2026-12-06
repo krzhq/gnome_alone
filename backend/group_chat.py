@@ -70,19 +70,29 @@ async def enroll_launch(s, user, init_data):
     target = re.fullmatch(r'group_(\d+)', values.get('start_param', ''))
     if not target or not user.telegram.isdecimal():
         return
-    group = s.scalar(select(m.Group).where(m.Group.id == int(target.group(1))).with_for_update())
+    group = s.get(m.Group, int(target.group(1)))
     if not group:
+        return
+    # A signed relaunch by an existing member needs no Telegram lookup. Do not
+    # lock the entire exchange on every auth/resume from its invitation link.
+    if s.get(m.RemovedGroupMember, (group.id, user.id)) or s.scalar(select(m.Member.id).where(m.Member.group == group.id, m.Member.user == user.id)):
         return
     link = s.scalar(select(m.TelegramGroupLink).where(m.TelegramGroupLink.group == group.id))
     chat = s.get(m.TelegramChat, link.chat_id) if link else None
     if not chat or not chat.active:
         return
-    membership = await telegram('getChatMember', {'chat_id': chat.chat_id, 'user_id': int(user.telegram)})
+    chat_id, gid, tid = chat.chat_id, group.id, user.telegram
+    s.commit()  # Verified profile updates can persist; release DB before network.
+    membership = await telegram('getChatMember', {'chat_id': chat_id, 'user_id': int(tid)})
     if not membership or not (membership.get('status') in ('member', 'administrator', 'creator') or membership.get('status') == 'restricted' and membership.get('is_member')):
         return
     person = membership.get('user') or json.loads(values.get('user', '{}'))
-    if str(person.get('id')) == user.telegram:
-        record_person(s, chat, person)
+    if str(person.get('id')) == tid:
+        group = s.scalar(select(m.Group).where(m.Group.id == gid).with_for_update())
+        chat = s.get(m.TelegramChat, chat_id, populate_existing=True)
+        link = s.get(m.TelegramGroupLink, chat_id, populate_existing=True)
+        if group and chat and chat.active and link and link.group == gid:
+            record_person(s, chat, person)
 
 
 def record_person(s, chat, person, active=True):

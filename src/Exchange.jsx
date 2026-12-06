@@ -17,11 +17,13 @@ import { Px } from './Px.jsx'
 import { GIFT } from './sprites.js'
 import WishProduct, { ProductImport, ManualProductFields } from './WishProduct.jsx'
 import { useEffect, useRef, useState } from 'react'
+import { startPolling, isTemporaryFailure } from './polling.js'
 import { api, login, clearLogin } from './api'
 export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero, art, toast, onUpdate, sleigh, onHome, reduceMotion, onReduceMotionChange }) {
   const [booting, setBooting] = useState(true), [flow, setFlow] = useState('')
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const refreshSequence = useRef(0)
+  const groupListUpdatedAt = useRef(0)
   const [corporateOpen, setCorporateOpen] = useState(false), [leaving, setLeaving] = useState(false)
   const [authCode, setAuthCode] = useState('')
   const [me, setMe] = useState(null), [groups, setGroups] = useState([]), [gid, setGid] = useState(null)
@@ -35,11 +37,14 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
 
   const [avoid, setAvoid] = useState(''), [editingCharacter, setEditingCharacter] = useState(false)
   const [text, setText] = useState(''), [deleting, setDeleting] = useState(false)
-  async function refresh(id = gid) {
+  async function refresh(id = gid, { includeGroups = true } = {}) {
     const request = ++refreshSequence.current
-    const [list, value] = await Promise.all([api('/groups'), id ? api('/groups/' + id) : Promise.resolve(null)])
+    const [list, value] = await Promise.all([includeGroups ? api('/groups') : Promise.resolve(null), id ? api('/groups/' + id) : Promise.resolve(null)])
     if (request !== refreshSequence.current) return
-    setGroups(list.map(item => completedChatSetups.current.has(item.id) ? { ...item, chat_setup_required: false } : item))
+    if (list) {
+      groupListUpdatedAt.current = Date.now()
+      setGroups(list.map(item => completedChatSetups.current.has(item.id) ? { ...item, chat_setup_required: false } : item))
+    }
     if (value && activeGroup.current === id) {
       if (completedChatSetups.current.has(id)) value.chat_setup_required = false
       setG(value); onUpdate?.()
@@ -76,6 +81,7 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
       try {
         await Promise.all([login(), new Promise(resolve => setTimeout(resolve, 800))])
         const [user, list] = await Promise.all([api('/me'), api('/groups')])
+        groupListUpdatedAt.current = Date.now()
         if (!active) return
         const launch = window.Telegram?.WebApp?.initDataUnsafe?.start_param || ''
         const target = /^group_(\d+)$/.exec(launch)?.[1] || new URLSearchParams(location.search).get('group')
@@ -97,24 +103,22 @@ export default function Exchange({ tab, gameOpen, onGameOpen, onGameClose, hero,
   }, [gid])
   useEffect(() => {
     if (!gid || chatSetupPending || flow || gameOpen || corporateOpen || leaving || scheduleOpen) return
-    let pending = false, active = true
-    const reload = async () => {
-      if (pending || document.hidden || document.querySelector('dialog[open],.fund-wizard,.corporate-surface') || document.activeElement?.matches('input,textarea,select,[contenteditable]') || !window.getSelection()?.isCollapsed) return
-      pending = true
-      try { await refresh(gid) } catch (e) { if (active) setError(e.message) } finally { pending = false }
-    }
-    reload()
-    const timer = setInterval(reload, 5000)
-    window.addEventListener('focus', reload); document.addEventListener('visibilitychange', reload)
-    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', reload); document.removeEventListener('visibilitychange', reload) }
+    const poller = startPolling(() => refresh(gid, { includeGroups: Date.now() - groupListUpdatedAt.current >= 30000 }), {
+      enabled: () => !document.hidden && !document.querySelector('dialog[open],.fund-wizard,.corporate-surface') && !document.activeElement?.matches('input,textarea,select,[contenteditable]') && window.getSelection()?.isCollapsed !== false,
+      onError: e => { if (!isTemporaryFailure(e)) setError(e.message) },
+    })
+    return () => poller.stop()
   }, [gid, tab, gameOpen, chatSetupPending, flow, corporateOpen, leaving, scheduleOpen])
   useEffect(() => { if (g) setAvoid(g.avoid) }, [g?.id, g?.avoid])
   useEffect(() => {
     setMessages([])
     if (!gid || !g?.drawn || tab !== 3) return
     let active = true
-    const read = () => api(`/groups/${gid}/chat/${mode}`).then(value => { if (active) setMessages(value) }).catch(e => { if (active) setError(e.message) })
-    read(); const timer = setInterval(() => { if (!document.hidden) read() }, 12000); return () => { active = false; clearInterval(timer) }
+    const poller = startPolling(async () => {
+      const value = await api(`/groups/${gid}/chat/${mode}`)
+      if (active) setMessages(value)
+    }, { interval: 12000, enabled: () => !document.hidden, onError: e => { if (!isTemporaryFailure(e)) setError(e.message) } })
+    return () => { active = false; poller.stop() }
   }, [gid, mode, tab, g?.drawn, g?.round])
   useEffect(() => {
     const postToGame = payload => gameFrame.current?.contentWindow?.postMessage(payload, window.location.origin)

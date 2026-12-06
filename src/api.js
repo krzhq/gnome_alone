@@ -1,5 +1,6 @@
 import { tr, getLanguage } from './i18n.js'
 let token = '', storageKey = '', refreshToken = '', expires = 0, refreshing = null
+const pendingReads = new Map()
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 export const FACTORY_ERROR = 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.'
 function failure(message, code, status, path) {
@@ -30,6 +31,7 @@ export function authCaption(code) {
 const read = key => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
 export function clearLogin() {
+  pendingReads.clear()
   token = ''
   refreshToken = ''; expires = 0
   try { if (storageKey) localStorage.removeItem(storageKey); sessionStorage.removeItem('santa-token') } catch {}
@@ -44,6 +46,18 @@ async function refreshSession() {
   return refreshing
 }
 export async function api(path, method = 'GET', data, retry = true) {
+  if (method !== 'GET') return request(path, method, data, retry)
+  // No response cache: share only requests already in flight, scoped to the
+  // account, current token and language. Other users' data can never be reused.
+  const key = JSON.stringify([storageKey, token, getLanguage(), path, retry, data])
+  if (pendingReads.has(key)) return pendingReads.get(key)
+  const promise = request(path, method, data, retry).finally(() => {
+    if (pendingReads.get(key) === promise) pendingReads.delete(key)
+  })
+  pendingReads.set(key, promise)
+  return promise
+}
+async function request(path, method = 'GET', data, retry = true) {
   if (retry && refreshToken && expires * 1000 < Date.now() + 30000) await refreshSession()
   const base = normalizeApiBase(API_BASE)
   let response

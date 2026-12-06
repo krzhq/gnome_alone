@@ -39,6 +39,18 @@ globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
 await assert.rejects(api('/me'), e => e.code === 'API_NETWORK_ERROR' && e.message === FACTORY_ERROR)
 clearLogin()
 
+let reads = 0, resolveRead
+globalThis.fetch = () => { reads++; return new Promise(resolve => { resolveRead = resolve }) }
+const firstRead = api('/groups/11'), secondRead = api('/groups/11')
+assert.equal(reads, 1, 'concurrent reads share only the in-flight network request')
+resolveRead({status: 200, ok: true, json: async () => ({id: 11})})
+assert.deepEqual(await firstRead, {id: 11})
+assert.deepEqual(await secondRead, {id: 11})
+const freshRead = api('/groups/11')
+assert.equal(reads, 2, 'there is no persistent response cache')
+resolveRead({status: 200, ok: true, json: async () => ({id: 11, changed: true})})
+assert.deepEqual(await freshRead, {id: 11, changed: true})
+
 for (const [status, detail] of [[503, 'QueuePool limit reached'], [500, 'sqlalchemy.exc.TimeoutError'], [401, {code: 'SUPABASE_KEYS_INVALID', message: 'check service_role'}]]) {
   globalThis.fetch = async () => ({status, ok: false, json: async () => ({detail})})
   await assert.rejects(api('/me'), error => error.message === FACTORY_ERROR && !/HTTP|VITE_|CORS|sqlalchemy|QueuePool|service_role/.test(error.message))

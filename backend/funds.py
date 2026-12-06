@@ -65,17 +65,37 @@ def _open(fund):
         raise HTTPException(409, 'Срок сбора завершён.')
 
 
-def serialize(s, fund, uid):
+def serialize_many(s, funds, uid):
+    if not funds:
+        return []
     m = models()
-    people = s.scalars(select(m.GiftFundMember).join(m.Member,
-        (m.Member.user == m.GiftFundMember.user) & (m.Member.group == fund.group))
-        .where(m.GiftFundMember.fund == fund.id, m.GiftFundMember.user != fund.recipient)).all()
-    own = next(p for p in people if p.user == uid)
+    buckets, names = {}, {}
+    for participant, name in s.execute(select(m.GiftFundMember, m.User.name)
+        .join(m.GiftFund, m.GiftFund.id == m.GiftFundMember.fund)
+        .join(m.Member, (m.Member.user == m.GiftFundMember.user) & (m.Member.group == m.GiftFund.group))
+        .join(m.User, m.User.id == m.GiftFundMember.user)
+        .where(m.GiftFundMember.fund.in_([fund.id for fund in funds]), m.GiftFundMember.user != m.GiftFund.recipient)):
+        buckets.setdefault(participant.fund, []).append(participant)
+        names[participant.user] = name
+    return [result for fund in funds if (result := pack_fund(fund, uid, buckets.get(fund.id, []), names)) is not None]
+
+
+def serialize(s, fund, uid):
+    result = serialize_many(s, [fund], uid)
+    if not result:
+        raise HTTPException(404, 'Сбор не найден.')
+    return result[0]
+
+
+def pack_fund(fund, uid, people, names):
+    own = next((p for p in people if p.user == uid), None)
+    if not own or own.state == 'left':
+        return None
     active = [p for p in people if p.state != 'left']
     paid = [p for p in active if p.state == 'paid']
     # No recipient, creator ID, pair ID or active participant roster is exposed.
     # Only those who explicitly left can be shown for reinvitation.
-    left = [{'id': p.user, 'name': s.get(m.User, p.user).name} for p in people if p.state == 'left']
+    left = [{'id': p.user, 'name': names[p.user]} for p in people if p.state == 'left']
     return {'id': fund.id, 'title': 'Сбор на подарок для одного из участников группы',
             'goal': fund.goal, 'target_amount': fund.target_minor / 100, 'currency': 'KZT',
             'deadline': fund.deadline, 'created_at': fund.created_at,
@@ -95,7 +115,9 @@ def list_funds(gid: int, u=Depends(current), s=Depends(database)):
         .where(m.GiftFund.group == gid, m.GiftFund.recipient != u.id,
                m.GiftFundMember.user == u.id, m.GiftFundMember.state != 'left')
         .order_by(m.GiftFund.created_at.desc(), m.GiftFund.id)).all()
-    return [serialize(s, fund, u.id) for fund in funds]
+    result = serialize_many(s, funds, u.id)
+    s.rollback()
+    return result
 
 
 @router.post('')

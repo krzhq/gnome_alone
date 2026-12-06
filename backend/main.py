@@ -15,7 +15,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Header, Response
 from pydantic import BaseModel, Field, HttpUrl
-from sqlalchemy import create_engine, String, Integer, BigInteger, Text, ForeignKey, UniqueConstraint, select, delete, Uuid, inspect, text, func, or_
+from sqlalchemy import create_engine, String, Integer, BigInteger, Text, ForeignKey, UniqueConstraint, select, delete, Uuid, inspect, text, func, or_, update
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import TimeoutError as PoolTimeout, OperationalError
@@ -418,14 +418,16 @@ def publish_gifts(s, g, force=False):
     pairs = list(s.scalars(select(Pair).where(Pair.group == g.id)))
     if not pairs:
         return False
-    changed = False
-    for pair in pairs:
-        record = s.get(Delivery, pair.id)
-        if not record:
-            s.add(Delivery(pair=pair.id, title='', image='', character=json.dumps(character(s, pair.giver)), opened=int(bool(pair.received))))
-            changed = True
-        elif not g.revealed:
-            record.opened = 0
+    existing = set(s.scalars(select(Delivery.pair).where(Delivery.pair.in_([p.id for p in pairs]))))
+    missing = [pair for pair in pairs if pair.id not in existing]
+    if g.revealed and not missing:
+        return False
+    profiles = {p.user: p.character for p in s.scalars(select(Profile).where(Profile.user.in_([p.giver for p in missing])))} if missing else {}
+    changed = bool(missing)
+    for pair in missing:
+        s.add(Delivery(pair=pair.id, title='', image='', character=profiles.get(pair.giver, json.dumps(DEFAULT_CHARACTER)), opened=int(bool(pair.received))))
+    if not g.revealed and existing:
+        s.execute(update(Delivery).where(Delivery.pair.in_(existing)).values(opened=0))
     if not g.revealed:
         for uid in s.scalars(select(Member.user).where(Member.group == g.id)):
             notice(s, uid, f'В «{g.name}» раскрыли Санту! Откройте свою историю вручения.', 'd')
@@ -564,7 +566,7 @@ app.add_middleware(CORSMiddleware,
 @app.exception_handler(OperationalError)
 async def database_unavailable(request, exc):
     import logging
-    logging.warning('Database temporarily unavailable: %s', type(exc).__name__)
+    logging.warning('Database temporarily unavailable: %s; %s', type(exc).__name__, engine.pool.status())
     return JSONResponse(status_code=503, content={'detail': {'code': 'DATABASE_BUSY', 'message': translate('Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.', request_language(request.headers.get('accept-language')))}}, headers={'Retry-After': '3'})
 
 
@@ -926,7 +928,25 @@ def create(data: GroupIn, u=Depends(current), s=Depends(db)):
 
 @app.get('/api/groups')
 def groups(u=Depends(current), s=Depends(db)):
-    return [{'id': g.id, 'name': g.name, 'owner': g.owner == u.id, **telegram_group_state(s, g.id)} for g in s.scalars(select(Group).join(Member, Member.group == Group.id).where(Member.user == u.id).order_by(Group.id.desc()))]
+    owned = list(s.scalars(select(Group).join(Member, Member.group == Group.id).where(Member.user == u.id).order_by(Group.id.desc())))
+    ids = [g.id for g in owned]
+    chats = {}
+    for gid, chat in s.execute(select(TelegramGroupLink.group, TelegramChat).join(TelegramChat, TelegramChat.chat_id == TelegramGroupLink.chat_id)
+                               .where(TelegramGroupLink.group.in_(ids)).order_by(TelegramChat.chat_id)) if ids else []:
+        chats.setdefault(gid, []).append(chat)
+    chat_ids = [chat.chat_id for items in chats.values() for chat in items]
+    counts = dict(s.execute(select(TelegramChatMember.chat_id, func.count()).where(TelegramChatMember.chat_id.in_(chat_ids), TelegramChatMember.active == 1).group_by(TelegramChatMember.chat_id)).all()) if chat_ids else {}
+    result = []
+    for g in owned:
+        links = chats.get(g.id, [])
+        chat = next((item for item in links if item.active), links[0] if links else None)
+        configured = any(item.setup_complete for item in links) or bool(g.drawn)
+        result.append({'id': g.id, 'name': g.name, 'owner': g.owner == u.id,
+                       'telegram_chat': bool(chat and chat.active), 'chat_setup_required': bool(chat and not configured),
+                       'chat_members_known': counts.get(chat.chat_id, 0) if chat else 0,
+                       'chat_member_count': max(0, chat.member_count - 1) if chat else 0})
+    s.rollback()
+    return result
 
 
 class GroupManageIn(BaseModel):
@@ -1094,28 +1114,60 @@ def join(data: JoinIn, u=Depends(current), s=Depends(db)):
 
 @app.get('/api/groups/{gid}')
 def group(gid: int, u=Depends(current), s=Depends(db)):
-    g, m = member(s, gid, u.id)
-    g = s.scalar(select(Group).where(Group.id == gid).with_for_update().execution_options(populate_existing=True))
-    published_now = publish_gifts(s, g)
-    members = s.scalars(select(Member).where(Member.group == gid)).all()
-    pairs = s.scalars(select(Pair).where(Pair.group == gid)).all()
-    mine = next((p for p in pairs if p.giver == u.id), None)
-    incoming = next((p for p in pairs if p.receiver == u.id), None)
+    uid = u.id
+    member(s, gid, uid)
+    g = s.scalar(select(Group).where(Group.id == gid).with_for_update(read=True).execution_options(populate_existing=True))
+    if not g:
+        raise HTTPException(403, 'Группа удалена или больше недоступна.')
+    _, own_member = member(s, gid, uid)
+    pairs = list(s.scalars(select(Pair).where(Pair.group == gid)))
+
+    def presentation_flags():
+        # Do not transfer photo blobs just to count readiness or check opened.
+        return {row[0]: (row[1], bool(row[2])) for row in s.execute(
+            select(Delivery.pair, Delivery.opened, or_(Delivery.title != '', Delivery.image != ''))
+            .join(Pair, Pair.id == Delivery.pair).where(Pair.group == gid))}
+
+    flags = presentation_flags()
+    published_now = False
+    if g.drawn and datetime.now(timezone.utc) >= datetime.fromisoformat(g.gift_at) and (not g.revealed or len(flags) < len(pairs)):
+        # Upgrade only for actual publication/legacy repair. Concurrent readers
+        # skip an unavailable upgrade; the scheduler also publishes the ceremony.
+        locked = s.scalar(select(Group).where(Group.id == gid).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+        if locked:
+            published_now = publish_gifts(s, locked)
+            flags = presentation_flags()
+
+    people = list(s.execute(select(Member.user, User.name, User.avatar, Profile.character, Member.wishlist != '[]')
+        .join(User, User.id == Member.user).outerjoin(Profile, Profile.user == User.id)
+        .where(Member.group == gid).order_by(Member.id)))
+    members = [{'id': row[0], 'name': row[1], 'avatar': row[2], 'character': json.loads(row[3]) if row[3] else dict(DEFAULT_CHARACTER), 'ready': bool(row[4])} for row in people]
+    public_people = {person['id']: person for person in members}
+    mine = next((p for p in pairs if p.giver == uid), None)
+    incoming = next((p for p in pairs if p.receiver == uid), None)
     recipient = None
     if mine:
-        person = s.get(User, mine.receiver)
-        wish = next(x for x in members if x.user == mine.receiver)
-        recipient = {'name': person.name, 'avatar': person.avatar, 'character': character(s, person.id), 'wishlist': json.loads(wish.wishlist), 'avoid': wish.avoid, 'bought': bool(mine.bought), 'received': bool(mine.received)}
-    state = draw_state(s, gid)
-    incoming_record = s.get(Delivery, incoming.id) if incoming else None
-    prepared = sum(bool(record and (record.title or record.image)) for p in pairs if (record := s.get(Delivery, p.id)) is not None)
+        person = public_people[mine.receiver]
+        wish = s.scalar(select(Member).where(Member.group == gid, Member.user == mine.receiver))
+        recipient = {'name': person['name'], 'avatar': person['avatar'], 'character': person['character'], 'wishlist': json.loads(wish.wishlist), 'avoid': wish.avoid, 'bought': bool(mine.bought), 'received': bool(mine.received)}
+    state = s.get(DrawState, gid)
     runtime = draw_runtime(s, gid, persist=False)
-    round_number = runtime.version
-    published = bool(g.revealed and s.scalar(select(Group.revealed).where(Group.id == gid)))
-    result = {'id': g.id, 'name': g.name, 'budget': g.budget, 'draw_at': g.draw_at, 'gift_at': g.gift_at, 'code': g.code, 'owner': g.owner == u.id, 'drawn': bool(g.drawn), 'revealed': published, 'round': round_number, 'drawn_at': runtime.performed_at, 'setup_pending': not bool(state.ready), 'draw_error': state.error, 'members': [{'id': x.user, 'name': s.get(User, x.user).name, 'ready': bool(json.loads(x.wishlist)), 'avatar': s.get(User, x.user).avatar, 'character': character(s, x.user)} for x in members], 'wishlist': json.loads(m.wishlist), 'avoid': m.avoid, 'recipient': recipient, 'received': bool(incoming and incoming.received), 'gift_available': bool(incoming_record and published), 'gift_opened': bool(incoming_record and incoming_record.opened), 'progress': {'bought': sum(p.bought for p in pairs), 'received': sum(p.received for p in pairs), 'total': len(members), 'prepared': prepared}, 'exclusions': [{'a': e.a, 'b': e.b} for e in s.scalars(select(Exclusion).where(Exclusion.group == gid))] if g.owner == u.id else [], 'pairs': [], **telegram_group_state(s, gid)}
-
+    result = {'id': g.id, 'name': g.name, 'budget': g.budget, 'draw_at': g.draw_at, 'gift_at': g.gift_at, 'code': g.code,
+              'owner': g.owner == uid, 'drawn': bool(g.drawn), 'revealed': bool(g.revealed), 'round': runtime.version,
+              'drawn_at': runtime.performed_at, 'setup_pending': not bool(state.ready) if state else False,
+              'draw_error': state.error if state else '', 'members': members,
+              'wishlist': json.loads(own_member.wishlist), 'avoid': own_member.avoid, 'recipient': recipient,
+              'received': bool(incoming and incoming.received), 'gift_available': bool(incoming and incoming.id in flags and g.revealed),
+              'gift_opened': bool(incoming and flags.get(incoming.id, (False, False))[0]),
+              'progress': {'bought': sum(p.bought for p in pairs), 'received': sum(p.received for p in pairs), 'total': len(members), 'prepared': sum(value[1] for value in flags.values())},
+              'exclusions': [{'a': e.a, 'b': e.b} for e in s.scalars(select(Exclusion).where(Exclusion.group == gid))] if g.owner == uid else [],
+              'pairs': [], **telegram_group_state(s, gid)}
+    # Everything is now plain JSON data. Release the connection before response
+    # serialization or transfer to a slow phone.
     if published_now:
         s.commit()
+    else:
+        s.rollback()
     return result
 
 

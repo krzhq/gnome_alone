@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Character from './Character.jsx'
 import Modal from './Modal.jsx'
 import { api } from './api.js'
+import { startPolling, isTemporaryFailure } from './polling.js'
 import './gift-funds.css'
 
 const money = value => new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 2 }).format(value) + ' ₸'
@@ -96,10 +97,11 @@ export default function GiftFunds({ group, currentUserId, recipientMode = false 
   }
   useEffect(() => {
     let active = true
-    const refresh = () => { if (active && !document.hidden && !busyRef.current && !wizardRef.current) load().catch(e => { if (active) setError(friendlyError(e)) }) }
-    refresh()
-    const timer = setInterval(refresh, 15000)
-    return () => { active = false; generation.current++; clearInterval(timer) }
+    const poller = startPolling(() => load(), {
+      interval: 15000, enabled: () => active && !document.hidden && !busyRef.current && !wizardRef.current,
+      onError: e => { if (active && !isTemporaryFailure(e)) setError(friendlyError(e)) },
+    })
+    return () => { active = false; generation.current++; poller.stop() }
   }, [group.id])
   const pending = funds.filter(f => !f.closed && f.my_state === 'invited').length
   function openFund(fund) { setSelected(fund); setAmount(fund.my_state === 'paid' ? fund.my_amount : fund.suggested_amount); setListOpen(false); setError(''); setInviting(false) }
