@@ -78,7 +78,6 @@ def test_api_and_webhook_share_startup_health_and_shutdown(monkeypatch):
         assert webhook['drop_pending_updates'] is False
         assert webhook['allowed_updates'] == ['message', 'my_chat_member', 'chat_member']
     assert started == [True] and stopped == [True]
-    # Never poll or delete the webhook on shutdown; free-service wakeups keep working.
     assert [name for name, _ in calls] == expected
     monkeypatch.setenv('BOT_MODE', 'disabled')
     assert TestClient(main.app).post(bot.WEBHOOK_PATH, json={}).status_code == 404

@@ -34,7 +34,6 @@ def test_exclusion_validation_single_result_and_ceremony(monkeypatch):
     path = f'/api/groups/{gid}'
     code = c.get(path, headers=users[0]).json()['code']
     for h in users[1:4]: assert c.post('/api/groups/join', headers=h, json={'code': code}).status_code == 200
-    # Pending setup blocks only automatic drawing; an explicit manual draw may finish setup.
     with Session(engine) as s, pytest.raises(HTTPException) as blocked:
         main.perform_draw(s, s.get(main.Group, gid))
     assert blocked.value.status_code == 409
@@ -52,7 +51,6 @@ def test_exclusion_validation_single_result_and_ceremony(monkeypatch):
         session_count = s.scalar(select(func.count()).select_from(main.Login))
     assert old[ids[0]] != ids[1] and old[ids[1]] != ids[0]
     c.post(path + '/chat/gift', headers=users[0], json={'text': 'Archived message'})
-    # An impossible redraw must not delete or mutate the active round.
     assert c.post(path + '/draw/again', headers=users[0], json={'confirm': True, 'exclusions': impossible}).status_code == 422
     with Session(engine) as s:
         assert {p.giver: p.receiver for p in s.scalars(select(main.Pair))} == old
@@ -91,9 +89,8 @@ def test_exclusion_validation_single_result_and_ceremony(monkeypatch):
         assert c.post(path + '/delivery/open', headers=h).status_code == 200
     g = c.get(path, headers=users[0]).json()
     assert g['progress']['received'] == g['progress']['total'] == 4
-    assert g['pairs'] == []  # Organizer has no group-wide mapping, even after announcement.
+    assert g['pairs'] == []
     assert c.put(path + '/status/bought', headers=users[0], json={'value': False}).status_code == 409
-    # New sessions and connections read the same stored assignments and completion.
     again = c.post('/api/auth', json={'dev_id': '0'}).json()['token']
     restored = c.get(path, headers={'Authorization': 'Bearer ' + again}).json()
     assert restored['progress'] == g['progress'] and restored['recipient'] == g['recipient']

@@ -124,7 +124,6 @@ def parse_html(html, url, market):
 
 
 def decode(response):
-    # Kaspi sometimes serves a Windows-1251 document without an HTTP charset.
     content = response.content
     encoding = re.search(br'charset=["\s]*([\w-]+)', content[:5000], re.I)
     return content.decode(encoding.group(1).decode() if encoding else 'utf-8', errors='replace')
@@ -145,7 +144,6 @@ async def fetch(client, url):
                 if size > 4_000_000:
                     raise ProductError('Карточка слишком большая. Попробуйте прямую ссылку на товар.')
                 chunks.append(chunk)
-            # aiter_bytes already decoded gzip/br: do not decompress the body a second time.
             headers = {k: v for k, v in response.headers.items() if k.lower() not in ('content-encoding', 'content-length', 'transfer-encoding')}
             return httpx.Response(200, content=b''.join(chunks), headers=headers), url
     raise ProductError('Не удалось раскрыть короткую ссылку. Скопируйте полную ссылку на товар.')
@@ -156,7 +154,6 @@ async def wildberries(client, url):
     if not match:
         raise ProductError('Нужна ссылка на карточку Wildberries или артикул.')
     nm = int(match[1]); vol, part = nm // 100000, nm // 1000
-    # Product media and descriptions remain available when the storefront is restricted.
     limits = [143, 287, 431, 719, 1007, 1061, 1115, 1169, 1313, 1601, 1655, 1919, 2045, 2189, 2405, 2621, 2837, 3053, 3269, 3485, 3701, 3917, 4133, 4349, 4565]
     preferred = next((i + 1 for i, limit in enumerate(limits) if vol <= limit), 26 + max(0, (vol - 4566) // 216))
     async def card(basket):
@@ -300,7 +297,7 @@ def product_query_from_url(url, market):
         slug = re.sub(r'-\d{5,}$', '', slug)
     elif market == 'wb':
         article = re.search(r'/catalog/(\d+)', path)
-        return article.group(1) if article else ''  # WB links usually contain only the article number.
+        return article.group(1) if article else ''
     else:
         return ''
     slug = re.sub(r'\.(?:html?|aspx?)$', '', slug, flags=re.I)

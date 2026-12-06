@@ -45,14 +45,11 @@ def test_recipient_even_organizer_cannot_see_fund_or_notifications(app):
     with Session(engine) as session:
         notices = session.scalars(select(main.Notice).where(main.Notice.kind == 'c')).all()
         assert len(notices) == 3 and all(n.user != ids[30] for n in notices)
-    # Retrying a creation is idempotent and does not duplicate invitations.
     again = client.post(base, headers=headers[10], json=body).json()
     assert again['id'] == fund['id']
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(main.GiftFund)) == 1
         assert session.scalar(select(func.count()).select_from(main.Notice).where(main.Notice.kind == 'c')) == 3
-    # The client nonce is not a fund ID and is scoped to its creator, avoiding
-    # an existence oracle for a recipient trying other users' creation nonces.
     assert fund['id'] != body['request_id']
     other = client.post(base, headers=headers[30], json={**body, 'recipient_id': ids[40]})
     assert other.status_code == 200 and other.json()['id'] != fund['id']
@@ -77,7 +74,6 @@ def test_contribution_leave_and_reinvite_are_persistent_and_idempotent(app):
     assert current['paid_count'] == 1 and current['participants_count'] == 2
     assert current['contributed_amount'] == 3000
     assert current['left_members'] == [{'id': ids[10], 'name': person(10)['first_name']}]
-    # The excluded recipient can never be invited accidentally or by direct API.
     assert client.post(path + '/invite', headers=headers[20], json={'user_id': ids[30]}).status_code == 404
     for _ in range(2):
         assert client.post(path + '/invite', headers=headers[20], json={'user_id': ids[10]}).status_code == 200
@@ -117,7 +113,6 @@ def test_group_and_account_cleanup_remove_private_funds(app):
         assert session.scalar(select(func.count()).select_from(main.GiftFund)) == 0
         assert session.scalar(select(func.count()).select_from(main.GiftFundMember)) == 0
         assert session.get(main.Group, gid) is not None
-    # Create a new fund by a surviving member, then delete only the exchange.
     with Session(engine) as session:
         recipient = session.scalar(select(main.User.id).where(main.User.telegram == '40'))
     assert client.post(f'/api/groups/{gid}/funds', headers=headers[20], json={'recipient_id': recipient, 'goal': 'Сюрприз', 'target_amount': 5000, 'deadline': '2030-12-22T12:00:00Z'}).status_code == 200

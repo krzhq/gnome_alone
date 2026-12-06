@@ -78,7 +78,6 @@ def test_supabase_telegram_login_refresh_and_delete(monkeypatch):
     assert client.get('/api/me', headers={'Authorization': 'Bearer forged'}).status_code == 401
     assert client.post('/api/auth/resume', json=payload, headers=headers).status_code == 200
     assert client.post('/api/auth/refresh', json={'refresh_token': 'refresh-token'}).status_code == 200
-    # A second login reuses the linked Supabase account, without creating another.
     assert client.post('/api/auth', json=payload).status_code == 200
     assert len([c for c in calls if c[:2] == ('POST', 'admin/users')]) == 1
     assert client.delete('/api/me', headers=headers).status_code == 200
@@ -86,7 +85,6 @@ def test_supabase_telegram_login_refresh_and_delete(monkeypatch):
     with Session(engine) as session:
         assert session.scalar(select(main.User)).auth_user_id is None
         assert session.scalar(select(main.AuthDeletionJob)) is not None
-    # Temporary Auth outage cannot resurrect an account awaiting erasure.
     assert client.post('/api/auth', json=payload).status_code == 409
     deleting['fail'] = False
     main.cleanup_auth_deletions()

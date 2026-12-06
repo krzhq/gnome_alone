@@ -46,7 +46,6 @@ async def telegram(method, payload):
         data = response.json()
         return data.get('result') if response.is_success and data.get('ok') else None
     except (httpx.HTTPError, ValueError):
-        # Never log exceptions containing the token-bearing URL.
         logging.warning('Telegram request failed: method=%s', method)
         return None
 
@@ -73,8 +72,6 @@ async def enroll_launch(s, user, init_data):
     group = s.get(m.Group, int(target.group(1)))
     if not group:
         return
-    # A signed relaunch by an existing member needs no Telegram lookup. Do not
-    # lock the entire exchange on every auth/resume from its invitation link.
     if s.get(m.RemovedGroupMember, (group.id, user.id)) or s.scalar(select(m.Member.id).where(m.Member.group == group.id, m.Member.user == user.id)):
         return
     link = s.scalar(select(m.TelegramGroupLink).where(m.TelegramGroupLink.group == group.id))
@@ -82,7 +79,7 @@ async def enroll_launch(s, user, init_data):
     if not chat or not chat.active:
         return
     chat_id, gid, tid = chat.chat_id, group.id, user.telegram
-    s.commit()  # Verified profile updates can persist; release DB before network.
+    s.commit()
     membership = await telegram('getChatMember', {'chat_id': chat_id, 'user_id': int(tid)})
     if not membership or not (membership.get('status') in ('member', 'administrator', 'creator') or membership.get('status') == 'restricted' and membership.get('is_member')):
         return
@@ -134,7 +131,6 @@ def record_person(s, chat, person, active=True):
             remove_member_funds(s, group.id, user.id)
             s.execute(delete(m.Exclusion).where(m.Exclusion.group == group.id, or_(m.Exclusion.a == user.id, m.Exclusion.b == user.id)))
             s.execute(delete(m.Member).where(m.Member.group == group.id, m.Member.user == user.id))
-    # Leaving a chat stops Advent; a completed draw never changes silently.
     return user
 
 
@@ -171,8 +167,6 @@ async def group_button(gid):
             bot.BOT_HANDLE = handle
     if not re.fullmatch(r'[A-Za-z0-9_]+', handle or ''):
         return None
-    # Telegram group chats do not support inline web_app buttons, but Mini App
-    # deep links do. The server still checks actual exchange membership.
     return {'inline_keyboard': [[{'text': '🎁 Открыть группу на фабрике',
                                 'url': f'https://t.me/{handle}?startapp=group_{gid}'}]]}
 
@@ -200,7 +194,6 @@ async def handle_update(update):
     if update.get('my_chat_member') or command in ('creategroup', 'advent'):
         admins, count = await chat_roster(info['id'])
     with Session(m.engine) as s, s.begin():
-        # Atomic receipt insertion protects mutations from Telegram retries/restarts.
         uid = update.get('update_id')
         if isinstance(uid, int):
             from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -215,7 +208,7 @@ async def handle_update(update):
             s.add(chat)
             s.flush()
             if s.get(m.TelegramGroupLink, chat.chat_id):
-                chat.setup_complete = 1  # An older manual binding already has settings.
+                chat.setup_complete = 1
         chat.title = str(info.get('title') or chat.title)[:100]
         if isinstance(count, int):
             chat.member_count = count
@@ -228,7 +221,6 @@ async def handle_update(update):
                     reply['reply_parameters'] = {'message_id': message['message_id'], 'allow_sending_without_reply': True}
             return reply
 
-        # Persist the real chat ID across a basic-group -> supergroup migration.
         if message.get('migrate_to_chat_id'):
             new_id = message['migrate_to_chat_id']
             new_chat = s.get(m.TelegramChat, new_id)
@@ -273,7 +265,6 @@ async def handle_update(update):
         if not chat.active:
             if command == 'adventoff':
                 return answer('Адвент выключен. Чтобы снова включить, отправьте /advent.')
-            # /creategroup explicitly reconnects after a confirmed /unbind.
             if command not in ('creategroup', 'help', 'start'):
                 return None
             if command == 'creategroup':
@@ -290,7 +281,6 @@ async def handle_update(update):
             return None
         if command in ('help', 'start'):
             return answer(HELP)
-        # Old /bind intentionally has no command handler or menu entry.
         link = s.get(m.TelegramGroupLink, chat.chat_id)
         group = s.get(m.Group, link.group) if link else None
         sender_id = sender.get('id')
@@ -381,7 +371,6 @@ async def advent_tick(now=None):
             plan_day(s, chat, now)
             today = now.astimezone(ZoneInfo(chat.timezone)).date().isoformat()
             s.query(m.AdventDelivery).filter(m.AdventDelivery.chat_id == chat.chat_id, m.AdventDelivery.day < today, m.AdventDelivery.status.in_(['pending', 'sending'])).update({'status': 'skipped'})
-        # Expire old receipts without keeping Telegram message contents.
         s.execute(delete(m.TelegramUpdate).where(m.TelegramUpdate.created < int(now.timestamp()) - 7 * 86400))
     with Session(m.engine) as s:
         ids = list(s.scalars(select(m.TelegramChat.chat_id).where(m.TelegramChat.active == 1, m.TelegramChat.advent_enabled == 1)))

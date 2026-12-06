@@ -38,7 +38,6 @@ def project_url():
 
 
 def upstream_error(response, *, admin, bearer, path):
-    # Return known diagnostic messages, never arbitrary upstream text/user data.
     try:
         body = response.json()
     except ValueError:
@@ -109,8 +108,6 @@ def sign_in(tid, name, avatar, username, auth_id=None):
     except HTTPException as error:
         if error.status_code != 401:
             raise
-        # Recover after an operator rotates the bridge secret. Only called after
-        # verifying fresh Telegram initData, never during refresh/token validation.
         request('PUT', 'admin/users/' + str(auth_id), admin=True,
                 payload={'email': email, 'email_confirm': True, 'password': password})
         result = request('POST', 'token?grant_type=password', payload={'email': email, 'password': password})

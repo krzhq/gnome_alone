@@ -36,7 +36,6 @@ def test_bot_and_notifications_use_selected_language(app):
         s.commit()
     jobs = main.pending_notices()
     assert any('Santa has been revealed in «Профиль»!' in job[3] for job in jobs)
-    # The original saved content remains stable; it is translated for delivery.
     with Session(engine) as s:
         assert 'раскрыли Санту' in s.scalar(select(main.Notice.text))
 

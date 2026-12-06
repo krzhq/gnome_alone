@@ -92,7 +92,6 @@ def test_owner_leaves_only_after_transferring_to_member_and_other_groups_survive
     transferred = client.get(path, headers=users[1]).json()
     assert transferred['owner'] and not transferred['drawn'] and transferred['round'] == 2
     assert client.get(f'/api/groups/{other}', headers=users[0]).status_code == 200
-    # Explicitly leaving an empty owned group deletes only that empty exchange.
     assert client.post(f'/api/groups/{other}/leave', headers=users[0], json={'confirm': True, 'round': 1}).status_code == 409
     assert client.post(f'/api/groups/{other}/leave', headers=users[0], json={'confirm': True, 'round': 1, 'delete_if_empty': True}).status_code == 200
     assert client.get('/api/me', headers=users[0]).status_code == 200

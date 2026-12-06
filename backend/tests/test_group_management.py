@@ -2,7 +2,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from backend import main
-from backend.tests.test_group_chat import app, person  # shared signed Telegram/API fixture
+from backend.tests.test_group_chat import app, person
 
 
 def setup_exchange(app):

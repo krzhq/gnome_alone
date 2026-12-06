@@ -170,7 +170,6 @@ async def browser_product(url, market):
                 await page.wait_for_timeout(900)
                 final_url, actual_market = normalize(page.url)
                 result = parse_html(await page.content(), final_url, actual_market)
-                # Only extract DOM fallbacks from an actual product URL, never a challenge page.
                 product_path = urlsplit(final_url).path
                 if '/product/' in product_path or '/shop/p/' in product_path or '/catalog/' in product_path:
                     dom = await page.evaluate('''() => {

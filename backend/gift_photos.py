@@ -19,7 +19,6 @@ def raster(raw):
                 raise ValueError()
             photo = ImageOps.exif_transpose(source)
             photo.thumbnail((1280, 1280))
-            # Flatten transparency and omit EXIF/location metadata.
             if photo.mode in ('RGBA', 'LA') or 'transparency' in photo.info:
                 rgba = photo.convert('RGBA')
                 image = Image.new('RGB', rgba.size, '#f3eedc')

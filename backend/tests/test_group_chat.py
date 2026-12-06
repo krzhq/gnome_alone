@@ -94,7 +94,6 @@ def test_automatic_bind_creation_membership_setup_and_safe_unbind(app):
         assert session.get(main.User, owner).telegram == '30'
         assert not group.drawn and session.get(main.DrawState, gid).ready == 0
     assert reply['reply_markup']['inline_keyboard'][0][0]['url'].endswith('startapp=group_' + str(gid))
-    # A retried Telegram update cannot repeat mutations or emit a second reply.
     assert client.post(bot.WEBHOOK_PATH, json=command, headers={'X-Telegram-Bot-Api-Secret-Token': bot.webhook_secret()}).json() == {'ok': True}
     update({'from': person(40), 'text': 'Привет, фабрика!'})
     update({'from': person(10), 'new_chat_members': [person(50)]})
@@ -112,12 +111,10 @@ def test_automatic_bind_creation_membership_setup_and_safe_unbind(app):
     assert client.put(path + '/settings', headers=owner_headers, json=settings).status_code == 200
     assert not client.get(path, headers=owner_headers).json()['chat_setup_required']
     assert client.post(path + '/draw', headers=owner_headers).status_code == 200
-    # Late observations never mutate an existing assignment.
     update({'from': person(60), 'text': 'Поздний участник'})
     assert len(client.get(path, headers=owner_headers).json()['members']) == 5
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(main.Pair)) == 5
-    # A second command does not create another group or transfer ownership.
     update({'from': person(10), 'text': '/create'})
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(main.Group)) == 1
@@ -145,7 +142,7 @@ def test_automatic_bind_creation_membership_setup_and_safe_unbind(app):
 
 def test_advent_persisted_daily_slots_mentions_no_burst_or_repeat(app, monkeypatch):
     _, update, _, engine, sent = app
-    now = datetime(2026, 12, 5, 4, tzinfo=timezone.utc)  # 09:00 Qyzylorda
+    now = datetime(2026, 12, 5, 4, tzinfo=timezone.utc)
 
     class Clock(datetime):
         @classmethod
@@ -172,7 +169,6 @@ def test_advent_persisted_daily_slots_mentions_no_burst_or_repeat(app, monkeypat
         for job in session.scalars(select(main.AdventDelivery)):
             job.scheduled_at = (now + timedelta(minutes=1)).isoformat()
         session.commit()
-    # Waking after sleep does not send five messages at once.
     due = now + timedelta(minutes=2)
     asyncio.run(group_chat.advent_tick(due))
     asyncio.run(group_chat.advent_tick(due))
@@ -287,7 +283,6 @@ def test_chat_setup_stays_complete_after_reopen_repeated_commands_and_stale_subm
     update({'from': person(30), 'text': '/creategroup'})
     reopened = login(30, 'group_' + str(gid))
     assert not client.get('/api/groups', headers=reopened).json()[0]['chat_setup_required']
-    # A stale tab's initial setup cannot replace the settings already committed.
     stale = {**settings, 'budget': 15000, 'name': 'Старый черновик'}
     assert client.put(path + '/settings', headers=reopened, json=stale).status_code == 200
     result = client.get(path, headers=reopened).json()

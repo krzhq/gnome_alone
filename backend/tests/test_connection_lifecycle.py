@@ -44,7 +44,6 @@ def test_slow_product_parser_does_not_hold_auth_connection(small_pool, monkeypat
             assert started.wait(3)
             assert client.get('/health').status_code == 200
             assert client.get('/api/me', headers=headers).status_code == 200
-            # Returning the connection must not break writes to the authenticated User.
             assert client.put('/api/me/settings', headers=headers, json={'d': False, 'm': True, 'r': True}).status_code == 200
             assert client.get('/api/me', headers=headers).json()['settings']['d'] is False
         finally:

@@ -35,7 +35,6 @@ def test_gallery_photo_saved_and_only_recipient_sees_it_after_date(app):
     with Session(engine) as s:
         s.get(main.Group, gid).gift_at = '2000-12-25T12:00:00+00:00'
         s.commit()
-    # Nobody marked a purchase. All stories must still open on time.
     stories = [client.get(path + '/delivery/incoming', headers=h).json() for h in users[:3]]
     assert all(x['giver_name'] for x in stories)
     receiver = next(x for x in stories if x['title'] == 'Фото подарка')
@@ -51,7 +50,6 @@ def test_photo_validation_and_external_import_disabled():
     for value in ('https://google.example/photo.jpg', 'https://public.example/product/'):
         with pytest.raises(HTTPException):
             gift_photos.prepare_photo(value)
-    # Existing wishlist image URLs still remain valid gift images.
     assert gift_photos.stored_image('https://example.com/wish.jpg') == 'https://example.com/wish.jpg'
     result = gift_photos.prepare_photo(data_photo())
     with Image.open(io.BytesIO(base64.b64decode(result.split(',', 1)[1]))) as image:

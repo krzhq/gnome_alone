@@ -31,8 +31,6 @@ def webhook_secret():
     secret = os.getenv('TELEGRAM_WEBHOOK_SECRET', '')
     if not 32 <= len(secret) <= 256:
         raise RuntimeError('TELEGRAM_WEBHOOK_SECRET must be 32-256 characters')
-    # Render generates base64 secrets. Hex ensures Telegram's restricted header
-    # alphabet is respected even when the original contains + / or =.
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
@@ -110,7 +108,6 @@ async def configure_webhook():
                 logging.info('Telegram webhook configured')
                 return
             except (httpx.HTTPError, ValueError):
-                # HTTP exceptions can contain the bot token in their URL. Never log them.
                 logging.warning('Telegram webhook setup failed; retrying in 30 seconds')
                 await asyncio.sleep(30)
 

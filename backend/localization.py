@@ -40,7 +40,6 @@ def translate(text, language='ru'):
         if not match:
             continue
         args = dict(zip(ids, match.groups()))
-        # Only these positions contain another system phrase, never a person's name.
         if key.startswith('Жеребьёвка «') and 1 in args:
             args[1] = translate(args[1], language)
         if key.startswith('🎁 {0}\nУчастников:') and 2 in args:

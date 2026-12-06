@@ -1,67 +1,71 @@
-# Secret Santa & Christmas Advent Challenge Calendar MVP
+# «Тайный Санта» и новогодний адвент-календарь — MVP
 
-A full-stack MVP combining a **Secret Santa group organizer** with an interactive **24-door Christmas Advent Challenge Calendar**, **anonymous guessing & voting**, **points leaderboard**, and **Telegram Bot integration**.
+Приложение с **организацией обмена подарками «Тайный Санта»**, интерактивным **адвент-календарём на 24 дня**, **анонимным угадыванием и голосованием**, **таблицей лидеров по очкам** и **интеграцией с Telegram-ботом**.
 
-## Tech Stack
+## Технологии
 
-- **Frontend:** React 19, TypeScript, Vite, Lucide icons, custom festive CSS (pine green, cranberry red, cream, gold)
-- **Backend:** Express, Node.js (v24 built-in `node:sqlite`), Multer (image uploads)
-- **Telegram Integration:** Native Telegram Bot API (`fetch` + long polling or webhook)
+- **Фронтенд:** React 19, TypeScript, Vite, иконки Lucide, праздничное оформление на CSS (хвойный зелёный, клюквенный красный, кремовый и золотой).
+- **Бэкенд:** Express, Node.js 24 со встроенным модулем `node:sqlite`, Multer для загрузки изображений.
+- **Интеграция с Telegram:** прямые запросы к Telegram Bot API через `fetch`, получение событий через long polling или webhook.
 
-## Quick Start
+## Быстрый запуск
 
-1. Install dependencies:
+Все команды выполняются из папки `advent`.
+
+1. Установите зависимости:
    ```bash
    npm install
    ```
-2. Optional: configure environment variables (copy `.env.example` to `.env`):
+2. При необходимости настройте переменные окружения: скопируйте `.env.example` в `.env`, если собственного файла ещё нет:
    ```bash
    cp .env.example .env
    ```
-3. Run development servers (API on `:3001`, Vite UI on `:5173`):
+3. Запустите серверы разработки: API на порту `3001`, интерфейс Vite на порту `5173`:
    ```bash
    npm run dev
    ```
-4. Open `http://localhost:5173` and use any of the **Quick Demo Crew** buttons (`Alice Frost` is group admin) or register your own account.
+4. Откройте `http://localhost:5173`. Выберите демопользователя кнопками **Quick Demo Crew** (`Alice Frost` — администратор группы) или зарегистрируйте свой аккаунт.
 
-### Production Build & Run
+### Сборка и запуск в production
 
 ```bash
 npm run build
 npm start
 ```
 
-### Run Automated Tests
+### Запуск автоматических тестов
 
 ```bash
 npm test
 ```
 
-## Required & Optional Environment Variables
+## Переменные окружения
 
-| Variable | Required? | Default | Purpose |
+| Переменная | Обязательна? | По умолчанию | Назначение |
 | --- | --- | --- | --- |
-| `PORT` | No | `3001` | Backend HTTP port |
-| `APP_URL` | No | `http://localhost:5173` | Public app URL |
-| `DB_PATH` | No | `./data/secret_santa.db` | SQLite database file path |
-| `TELEGRAM_BOT_TOKEN` | For live Telegram | *(empty)* | Bot token from `@BotFather` |
-| `TELEGRAM_BOT_USERNAME` | Recommended | *(empty)* | Bot `@username` for display |
-| `TELEGRAM_MODE` | No | `polling` | `polling` or `webhook` |
-| `TELEGRAM_WEBHOOK_SECRET` | If using webhook | *(empty)* | Verifies `X-Telegram-Bot-Api-Secret-Token` |
-| `DAILY_DIGEST_HOUR_UTC` | No | `9` | UTC hour for automatic daily challenge notifications |
+| `PORT` | Нет | `3001` | HTTP-порт бэкенда |
+| `APP_URL` | Нет | `http://localhost:5173` | Публичный адрес приложения |
+| `DB_PATH` | Нет | `./data/secret_santa.db` | Путь к файлу базы SQLite |
+| `TELEGRAM_BOT_TOKEN` | Для работы с Telegram | Не задан | Токен бота от `@BotFather` |
+| `TELEGRAM_BOT_USERNAME` | Рекомендуется | Не задан | Отображаемое имя бота `@username` |
+| `TELEGRAM_MODE` | Нет | `polling` | Режим получения событий: `polling` или `webhook` |
+| `TELEGRAM_WEBHOOK_SECRET` | При использовании webhook | Не задан | Секрет для проверки заголовка `X-Telegram-Bot-Api-Secret-Token` |
+| `DAILY_DIGEST_HOUR_UTC` | Нет | `9` | Час по UTC для автоматических уведомлений о ежедневном задании |
 
-> **Note:** When `TELEGRAM_BOT_TOKEN` is unset, Telegram delivery is **not** faked. The Telegram panel displays `Unconfigured` and logs outbound triggers as `skipped_unconfigured`.
+> **Примечание:** без `TELEGRAM_BOT_TOKEN` отправка в Telegram не имитируется. Панель Telegram показывает статус `Unconfigured`, а попытки отправки записываются в журнал со статусом `skipped_unconfigured`.
 
-## Connecting the Telegram Bot
+## Подключение Telegram-бота
 
-1. Message `@BotFather` in Telegram and run `/newbot` to receive your `TELEGRAM_BOT_TOKEN`.
-2. Add `TELEGRAM_BOT_TOKEN=...` to `.env` and restart the server.
-3. **Link your personal account:** Open the **Telegram Bot** tab in the web app, copy your `/start LINK-XXXXXX` command, and send it to your bot in a private Telegram chat.
-4. **Link your group chat:** Add the bot to your Secret Santa Telegram group (give it permission to send messages) and send `/linkgroup SANTA26` (or your group's invite code).
-5. **Available Bot Commands:**
-   - `/start <LINK_CODE>` — Link personal Telegram user
-   - `/linkgroup <INVITE_CODE>` — Link group Telegram chat
-   - `/today` — View today's unlocked Advent challenge
-   - `/submit <text or photo>` — Submit an answer for today's challenge
-   - `/leaderboard` — Display current group points ranking
-   - Inline vote buttons on anonymous submissions trigger live vote callbacks.
+1. Напишите `@BotFather` в Telegram и выполните `/newbot`, чтобы получить `TELEGRAM_BOT_TOKEN`.
+2. Добавьте `TELEGRAM_BOT_TOKEN=...` в `.env` и перезапустите сервер.
+3. **Привяжите личный аккаунт:** откройте вкладку **Telegram Bot** в приложении, скопируйте команду `/start LINK-XXXXXX` и отправьте её боту в личном чате.
+4. **Привяжите групповой чат:** добавьте бота в Telegram-группу обмена подарками, разрешите ему отправлять сообщения и отправьте `/linkgroup SANTA26`, заменив `SANTA26` кодом своей группы.
+5. **Доступные команды бота:**
+
+   - `/start <LINK_CODE>` — привязать личный Telegram-аккаунт.
+   - `/linkgroup <INVITE_CODE>` — привязать групповой чат Telegram.
+   - `/today` — посмотреть открытое задание адвента на сегодня.
+   - `/submit <текст или фото>` — отправить ответ на сегодняшнее задание.
+   - `/leaderboard` — посмотреть рейтинг участников по очкам.
+
+   Кнопки под анонимными ответами позволяют голосовать прямо в Telegram.

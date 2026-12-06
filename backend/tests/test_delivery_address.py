@@ -22,7 +22,6 @@ def test_owner_address_persists_across_login_groups_and_edits(app):
     reopened = login(30)
     saved = client.get('/api/me/address', headers=reopened)
     assert saved.json()['address'] == ADDRESS and saved.headers['cache-control'] == 'no-store'
-    # Joining/creating another exchange reuses the same per-account address.
     created = client.post('/api/groups', headers=reopened, json={'name': 'Ещё одна группа', 'budget': 5000,
         'draw_at': '2030-12-20T12:00:00Z', 'gift_at': '2030-12-25T12:00:00Z'})
     assert created.status_code == 200

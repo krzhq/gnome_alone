@@ -51,7 +51,6 @@ def _visible(s, gid, fund_id, uid):
         fid = str(UUID(str(fund_id)))
     except ValueError:
         raise HTTPException(404, 'Сбор не найден.') from None
-    # Group organizers have no special permission to inspect hidden gifts.
     fund = s.scalar(select(m.GiftFund).where(m.GiftFund.id == fid, m.GiftFund.group == gid).with_for_update())
     participant = s.get(m.GiftFundMember, (fid, uid)) if fund else None
     membership = s.scalar(select(m.Member).where(m.Member.group == gid, m.Member.user == uid))
@@ -93,8 +92,6 @@ def pack_fund(fund, uid, people, names):
         return None
     active = [p for p in people if p.state != 'left']
     paid = [p for p in active if p.state == 'paid']
-    # No recipient, creator ID, pair ID or active participant roster is exposed.
-    # Only those who explicitly left can be shown for reinvitation.
     left = [{'id': p.user, 'name': names[p.user]} for p in people if p.state == 'left']
     return {'id': fund.id, 'title': 'Сбор на подарок для одного из участников группы',
             'goal': fund.goal, 'target_amount': fund.target_minor / 100, 'currency': 'KZT',
