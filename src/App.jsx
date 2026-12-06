@@ -198,7 +198,7 @@ export default function App({ language }) {
         {!gameOpen && <Snow />}
         {!gameOpen && <Garland />}
         <main className={'view' + (go ? ' go' : '') + (gameOpen ? ' game-view' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameOpen={() => setGameOpen(true)} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={group => <DeerProgress key={group.id} group={group} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
+          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameOpen={() => setGameOpen(true)} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={group => <DeerProgress key={'deer:' + group.id} group={group} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
         </main>
         {!gameOpen && <BottomNav tab={tab} onChange={goTab} />}
         {!gameOpen && <Garland bottom />}
