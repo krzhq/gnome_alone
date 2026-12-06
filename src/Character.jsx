@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { useState } from 'react'
 import Modal from './Modal.jsx'
 
@@ -5,7 +6,7 @@ export const defaultCharacter = { kind: 'gnome', skin: '#f0c9a0', hair: '#f3eedc
 
 export default function Character({ value, size = 56, giving = false }) {
   const c = { ...defaultCharacter, ...value }
-  return <svg className={'character' + (giving ? ' giving' : '')} width={size} height={size} viewBox="0 0 32 36" shapeRendering="crispEdges" role="img" aria-label={c.kind === 'santa' ? 'Персонаж Дед Мороз' : 'Персонаж гном'}>
+  return <svg className={'character' + (giving ? ' giving' : '')} width={size} height={size} viewBox="0 0 32 36" shapeRendering="crispEdges" role="img" aria-label={c.kind === 'santa' ? tr("Персонаж Дед Мороз") : tr("Персонаж гном")}>
     <ellipse cx="16" cy="34" rx="10" ry="1" fill="#0003" />
     <path d="M10 30h5v4h-6v-3h1m7-1h5v3h1v1h-6" fill="#252a27" />
     <path d="M9 22h14v10H9zM6 23h3v7H6zm17 0h3v7h-3z" fill={c.coat} />
@@ -26,14 +27,14 @@ export default function Character({ value, size = 56, giving = false }) {
 export function CharacterEditor({ value, onSave, onClose }) {
   const [draft, setDraft] = useState({ ...defaultCharacter, ...value }), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const options = [
-    ['kind', 'Персонаж', [['gnome', 'Гном'], ['santa', 'Дед Мороз']]],
-    ['beard', 'Борода', [['full', 'Длинная'], ['short', 'Короткая'], ['none', 'Без бороды']]],
-    ['accessory', 'Аксессуар', [['none', 'Без аксессуаров'], ['antlers', 'Оленьи рожки'], ['glasses', 'Очки'], ['earmuffs', 'Тёплые наушники'], ['scarf', 'Шарф']]],
+    ['kind', tr("Персонаж"), [['gnome', tr("Гном")], ['santa', tr("Дед Мороз")]]],
+    ['beard', tr("Борода"), [['full', tr("Длинная")], ['short', tr("Короткая")], ['none', tr("Без бороды")]]],
+    ['accessory', tr("Аксессуар"), [['none', tr("Без аксессуаров")], ['antlers', tr("Оленьи рожки")], ['glasses', tr("Очки")], ['earmuffs', tr("Тёплые наушники")], ['scarf', tr("Шарф")]]],
   ]
-  const colors = [['skin', 'Тон кожи', ['#f0c9a0', '#d9a078', '#ad7250', '#704832']], ['hair', 'Волосы и борода', ['#f3eedc', '#deb76a', '#82543c', '#302721', '#b65b3d']], ['coat', 'Костюм и шапка', ['#d6402f', '#397957', '#4168a1', '#8b579c', '#343c48']], ['eyes', 'Цвет глаз', ['#272b26', '#477196', '#588251', '#8d6744']]]
-  return <Modal title="Мой персонаж" onClose={onClose}><div className="character-preview"><Character value={draft} size={160} /></div>
+  const colors = [['skin', tr("Тон кожи"), ['#f0c9a0', '#d9a078', '#ad7250', '#704832']], ['hair', tr("Волосы и борода"), ['#f3eedc', '#deb76a', '#82543c', '#302721', '#b65b3d']], ['coat', tr("Костюм и шапка"), ['#d6402f', '#397957', '#4168a1', '#8b579c', '#343c48']], ['eyes', tr("Цвет глаз"), ['#272b26', '#477196', '#588251', '#8d6744']]]
+  return <Modal title={tr("Мой персонаж")} onClose={onClose}><div className="character-preview"><Character value={draft} size={160} /></div>
     {options.map(([key, label, list]) => <label className="editor-field" key={key}>{label}<select value={draft[key]} onChange={e => setDraft({ ...draft, [key]: e.target.value })}>{list.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>)}
     {colors.map(([key, label, list]) => <fieldset className="character-colors" key={key}><legend>{label}</legend>{list.map((color, i) => <button type="button" aria-label={`${label}: ${i + 1}`} aria-pressed={draft[key] === color} key={color} style={{ background: color }} onClick={() => setDraft({ ...draft, [key]: color })} />)}</fieldset>)}
-    {error && <p role="alert">{error}</p>}<button className="btn iv" disabled={busy} onClick={async () => { setBusy(true); try { await onSave(draft); onClose() } catch (e) { setError(e.message) } finally { setBusy(false) } }}>Сохранить персонажа</button>
+    {error && <p role="alert">{tr(error)}</p>}<button className="btn iv" disabled={busy} onClick={async () => { setBusy(true); try { await onSave(draft); onClose() } catch (e) { setError(e.message) } finally { setBusy(false) } }}>{tr("Сохранить персонажа")}</button>
   </Modal>
 }

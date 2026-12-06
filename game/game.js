@@ -1,4 +1,14 @@
+import { tr, localeTag } from '../src/i18n.js'
 import './theme.js'
+
+// Only compiler-marked interface labels are localized; player names and scores
+// are rendered by the game as usual.
+document.title = tr(document.title)
+document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n) })
+for (const attr of ['aria-label', 'placeholder', 'title']) {
+  document.querySelectorAll('[data-i18n-' + attr + ']').forEach(el => el.setAttribute(attr, tr(el.getAttribute('data-i18n-' + attr))))
+}
+
 
 (() => {
 'use strict';
@@ -44,12 +54,12 @@ const HB = 0.78;
 const VIS = { player: 0.22, tree: 0.27, drift: 0.31, log: 0.43, longLog: 1.12, mouse: 0.13 };
 CFG.PHW = VIS.player * HB; // ≈0.17
 const DEF = {
-  tree:     { hw: VIS.tree * HB, jump: Infinity, cause: 'Врезались в пушистую ёлку!' },
-  drift:    { hw: VIS.drift * HB, core: VIS.drift * 0.42, jump: 0.17, cause: 'Нырнули прямо в сугроб!' },
-  log:      { hw: VIS.log * HB, jump: 0.15, cause: 'Споткнулись о бревно!' },
-  longLog:  { hw: VIS.longLog * HB, jump: 0.15, cause: 'Не перепрыгнули бревно!' },
-  mouse:    { hw: VIS.mouse * HB, jump: 0.13, cause: 'Мышь Мышиного короля оказалась хитрее!' },
-  crack:    { jump: 0.04, cause: 'Провалились в ледяную проталину!' }, // hw задаётся у объекта
+  tree:     { hw: VIS.tree * HB, jump: Infinity, cause: tr("Врезались в пушистую ёлку!") },
+  drift:    { hw: VIS.drift * HB, core: VIS.drift * 0.42, jump: 0.17, cause: tr("Нырнули прямо в сугроб!") },
+  log:      { hw: VIS.log * HB, jump: 0.15, cause: tr("Споткнулись о бревно!") },
+  longLog:  { hw: VIS.longLog * HB, jump: 0.15, cause: tr("Не перепрыгнули бревно!") },
+  mouse:    { hw: VIS.mouse * HB, jump: 0.13, cause: tr("Мышь Мышиного короля оказалась хитрее!") },
+  crack:    { jump: 0.04, cause: tr("Провалились в ледяную проталину!") }, // hw задаётся у объекта
   gift:     { hw: 0.19 },  // бонусы, наоборот, собираются щедро
   snowball: { hw: 0.19 },
 };
@@ -1439,7 +1449,7 @@ function collide() {
         P.snow = 0;
         Sound.power(); haptic('medium');
         burst(sx, sy - unitPx * 0.15, 34, { s0: 90, s1: 320, g: 60, l0: 0.5, l1: 1.1, z0: 6, z1: 16, spr: () => (Math.random() < 0.6 ? GLOW.cyan : GLOW.white) });
-        floatText(sx, sy - unitPx * 0.4, 'Морозный щит!', '#bff0ff');
+        floatText(sx, sy - unitPx * 0.4, tr("Морозный щит!"), '#bff0ff');
       }
       continue;
     }
@@ -1457,7 +1467,7 @@ function collide() {
       P.snow = CFG.SNOW_TIME;
       Sound.snow(); haptic('medium');
       burst(sx, sy - unitPx * 0.08, 24, { a0: Math.PI, a1: TAU, s0: 60, s1: 220, g: 500, l0: 0.4, l1: 0.8, z0: 4, z1: 9, spr: SNOWDOT, add: false });
-      floatText(screenX(P.x, 1), playerY - unitPx * 0.8, 'Налип снег!', '#ffffff');
+      floatText(screenX(P.x, 1), playerY - unitPx * 0.8, tr("Налип снег!"), '#ffffff');
       continue;
     }
     const hw = o.hw ?? def.hw;
@@ -1478,7 +1488,7 @@ function smash(o, sx, sy) {
   const px = screenX(P.x, 1), py = playerY - P.h * unitPx - unitPx * 0.25;
   burst(px, py, 34, { s0: 110, s1: 360, g: 420, l0: 0.4, l1: 0.9, z0: 4, z1: 11, spr: SNOWDOT, add: false });
   burst(px, py, 22, { s0: 70, s1: 240, g: 40, l0: 0.35, l1: 0.8, z0: 8, z1: 20, spr: GLOW.cyan });
-  floatText(px, py - unitPx * 0.25, 'Щит спас!', '#bff0ff');
+  floatText(px, py - unitPx * 0.25, tr("Щит спас!"), '#bff0ff');
 }
 
 function meltSnow(byLantern) {
@@ -1487,7 +1497,7 @@ function meltSnow(byLantern) {
   Sound.melt();
   const sx = screenX(P.x, 1);
   burst(sx, playerY - unitPx * 0.3, 18, { a0: -Math.PI * 0.9, a1: -Math.PI * 0.1, s0: 20, s1: 70, g: -40, l0: 0.6, l1: 1.2, z0: 10, z1: 22, grow: 20, spr: GLOW.white });
-  floatText(sx, playerY - unitPx * 0.85, 'Тепло! Снег растаял', '#FFD166');
+  floatText(sx, playerY - unitPx * 0.85, tr("Тепло! Снег растаял"), '#FFD166');
 }
 
 function crash(o, cause) {
@@ -2012,22 +2022,22 @@ const leaderboardState = { group: { name: null, entries: [] }, global: [] };
 let leaderboardScope = 'group', leaderboardReturn = 'menu', latestRunId = '';
 function renderLeaderboard() {
   const entries = leaderboardScope === 'group' ? leaderboardState.group.entries : leaderboardState.global;
-  const boardName = leaderboardScope === 'group' ? leaderboardState.group.name : 'Все игроки';
+  const boardName = leaderboardScope === 'group' ? leaderboardState.group.name : tr("Все игроки");
   ui.leaderRows.replaceChildren();
   ui.leaderNote.textContent = leaderboardScope === 'group'
-    ? (boardName ? `Группа «${boardName}» · лучшие рекорды участников` : 'Группа пока не выбрана')
-    : 'Глобальный рейтинг · лучший рекорд каждого игрока';
+    ? (boardName ? tr("Группа «{0}» · лучшие рекорды участников", [boardName]) : tr("Группа пока не выбрана"))
+    : tr("Глобальный рейтинг · лучший рекорд каждого игрока");
   if (!entries.length) {
     const li = document.createElement('li');
-    li.className = 'leader-empty'; li.textContent = leaderboardScope === 'group' && !boardName ? 'Войди в группу, чтобы увидеть её рейтинг' : 'Здесь пока нет рекордов. Сыграй первым!';
+    li.className = 'leader-empty'; li.textContent = leaderboardScope === 'group' && !boardName ? tr("Войди в группу, чтобы увидеть её рейтинг") : tr("Здесь пока нет рекордов. Сыграй первым!");
     ui.leaderRows.append(li); return;
   }
   for (const entry of entries) {
     const li = document.createElement('li');
     if (entry.is_me) li.classList.add('me');
     const rank = document.createElement('span'); rank.className = 'leader-rank'; rank.textContent = `${entry.rank}.`;
-    const name = document.createElement('span'); name.className = 'leader-name'; name.textContent = entry.is_me ? `${entry.name} · ты` : entry.name;
-    const score = document.createElement('span'); score.className = 'leader-score'; score.textContent = entry.score.toLocaleString('ru-RU');
+    const name = document.createElement('span'); name.className = 'leader-name'; name.textContent = entry.is_me ? tr("{0} · ты", [entry.name]) : entry.name;
+    const score = document.createElement('span'); score.className = 'leader-score'; score.textContent = entry.score.toLocaleString(localeTag());
     li.append(rank, name, score); ui.leaderRows.append(li);
   }
 }
@@ -2126,7 +2136,7 @@ function gameOver() {
   if (S.score > S.best) { S.best = S.score; S.newBest = true; Store.set('nutcracker_best', S.best); cloudSaveBest(); }
   $('overScore').textContent = S.score;
   $('overGifts').textContent = S.gifts;
-  $('overDist').textContent = Math.floor(S.dist) + ' м';
+  $('overDist').textContent = Math.floor(S.dist) + tr(" м");
   $('overBest').textContent = S.best;
   $('overCause').textContent = S.crashCause;
   $('newRecord').classList.toggle('on', S.newBest);
@@ -2156,7 +2166,7 @@ async function sendScore() {
   const payload = { score: S.score, best: S.best, gifts: S.gifts, distance: Math.floor(S.dist) };
   Sound.click();
   if (!tg || !tg.initData) {
-    toast(`Рекорд: ${S.best} — откройте игру в Telegram, чтобы поделиться`);
+    toast(tr("Рекорд: {0} — откройте игру в Telegram, чтобы поделиться", [S.best]));
     return;
   }
   ui.sendBtn.disabled = true;
@@ -2167,15 +2177,15 @@ async function sendScore() {
       body: JSON.stringify({ ...payload, initData: tg.initData }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    toast('Рекорд отправлен в Telegram!');
+    toast(tr("Рекорд отправлен в Telegram!"));
     haptic('success');
   } catch (err) {
     try {
       tg.sendData(JSON.stringify(payload));
-      toast('Рекорд отправлен!');
+      toast(tr("Рекорд отправлен!"));
       haptic('success');
     } catch (e2) {
-      toast('Не удалось отправить счёт. Попробуйте позже');
+      toast(tr("Не удалось отправить счёт. Попробуйте позже"));
       ui.sendBtn.disabled = false;
       haptic('error');
     }
@@ -2197,7 +2207,7 @@ window.addEventListener('message', event => {
     leaderboardState.global = Array.isArray(event.data.global) ? event.data.global : [];
     renderLeaderboard();
   } else if (event.data.type === 'gnome-game-error') {
-    $('leaderNote').textContent = event.data.message || 'Не удалось сохранить рекорд. Проверь подключение и попробуй снова.';
+    $('leaderNote').textContent = event.data.message || tr("Не удалось сохранить рекорд. Проверь подключение и попробуй снова.");
   }
 });
 $('btnRestart').addEventListener('click', startGame);

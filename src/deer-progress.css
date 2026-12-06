@@ -1,0 +1,7 @@
+/* Override the old 65% cap: the full route ends beside the factory. */
+.deer-progress .trk{left:10px;right:72px}
+.deer-progress .trk .path{right:0}
+.deer-progress .trk .pdone{transition:width .9s ease-in-out}
+.deer-progress .trk .rider{left:calc((100% - 102px) * var(--route-progress));width:102px;margin-left:0;transition:left .9s ease-in-out;animation:bob 1.4s steps(3,end) infinite;opacity:1;filter:none}
+.deer-progress.arrived .trk .rider{animation:none;transform:none}
+@media(prefers-reduced-motion:reduce){.deer-progress .trk .rider{animation:none;transition:none}.deer-progress .trk .pdone{transition:none}}

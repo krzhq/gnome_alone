@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client'
+import { useSyncExternalStore } from 'react'
+import { getLanguage, subscribeLanguage } from './i18n.js'
 import App from './App.jsx'
 import './styles.css'
 import '@fontsource/inter/400.css'
@@ -13,4 +15,8 @@ import './characters.css'
 import './exchange-cycle.css'
 
 window.Telegram?.WebApp?.ready()
-createRoot(document.getElementById('root')).render(<App />)
+function LocalizedApp() {
+  const language = useSyncExternalStore(subscribeLanguage, getLanguage, getLanguage)
+  return <App language={language} />
+}
+createRoot(document.getElementById('root')).render(<LocalizedApp />)

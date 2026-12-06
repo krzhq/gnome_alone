@@ -1,9 +1,10 @@
+import { tr, getLanguage } from './i18n.js'
 let token = '', storageKey = '', refreshToken = '', expires = 0, refreshing = null
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 export const FACTORY_ERROR = 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.'
 function failure(message, code, status, path) {
   const technical = status >= 500 || /^(API_|SUPABASE_|BOT_TOKEN_|DATABASE_|TELEGRAM_SDK_|TELEGRAM_SIGNATURE_|TELEGRAM_DATA_INVALID)/.test(code || '') || /HTTP\s*\d|VITE_|CORS|QueuePool|sqlalchemy|service_role|traceback|\/api\//i.test(message)
-  const error = new Error(technical ? FACTORY_ERROR : message)
+  const error = new Error(tr(technical ? FACTORY_ERROR : message))
   Object.assign(error, { code, status, path })
   return error
 }
@@ -18,13 +19,13 @@ export function normalizeApiBase(value) {
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || /[\s\[\]"'<>]/.test(base)) throw new Error()
     return url.origin + url.pathname.replace(/\/+$/, '')
   } catch {
-    throw failure('Неверный VITE_API_BASE_URL. Укажите обычный адрес API вида https://your-api.onrender.com/api и пересоберите фронтенд.', 'API_URL_INVALID')
+    throw failure(tr("Неверный VITE_API_BASE_URL. Укажите обычный адрес API вида https://your-api.onrender.com/api и пересоберите фронтенд."), 'API_URL_INVALID')
   }
 }
 export function authCaption(code) {
-  if (code === 'TELEGRAM_INIT_DATA_MISSING') return 'Откройте приложение через Telegram, чтобы войти в свой аккаунт.'
-  if (code === 'TELEGRAM_SDK_UNAVAILABLE') return FACTORY_ERROR
-  return 'Не удалось войти в аккаунт. Причина ошибки указана ниже.'
+  if (code === 'TELEGRAM_INIT_DATA_MISSING') return tr("Откройте приложение через Telegram, чтобы войти в свой аккаунт.")
+  if (code === 'TELEGRAM_SDK_UNAVAILABLE') return tr(FACTORY_ERROR)
+  return tr("Не удалось войти в аккаунт. Причина ошибки указана ниже.")
 }
 const read = key => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
@@ -47,20 +48,20 @@ export async function api(path, method = 'GET', data, retry = true) {
   const base = normalizeApiBase(API_BASE)
   let response
   try {
-    response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: data === undefined ? undefined : JSON.stringify(data) })
+    response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', 'Accept-Language': getLanguage(), Authorization: 'Bearer ' + token }, body: data === undefined ? undefined : JSON.stringify(data) })
   } catch {
-    throw failure('Не удалось связаться с API. Проверьте соединение. Для администратора: проверьте VITE_API_BASE_URL и CORS_ORIGINS.', 'API_NETWORK_ERROR', 0, path)
+    throw failure(tr("Не удалось связаться с API. Проверьте соединение. Для администратора: проверьте VITE_API_BASE_URL и CORS_ORIGINS."), 'API_NETWORK_ERROR', 0, path)
   }
   if (response.status === 401 && retry && refreshToken) {
     await refreshSession()
     return api(path, method, data, false)
   }
   const result = await response.json().catch(() => {
-    throw failure(`API ${path}: HTTP ${response.status}, ответ не в формате JSON. Проверьте адрес API; Render также может запускаться после сна.`, 'API_RESPONSE_INVALID', response.status, path)
+    throw failure(tr("API {0}: HTTP {1}, ответ не в формате JSON. Проверьте адрес API; Render также может запускаться после сна.", [path, response.status]), 'API_RESPONSE_INVALID', response.status, path)
   })
   if (!response.ok) {
     const detail = result.detail
-    const message = typeof detail === 'string' ? detail : detail?.message || (response.status >= 500 ? 'Ошибка сервера. Повторите попытку позже.' : 'Проверьте заполненные поля')
+    const message = typeof detail === 'string' ? detail : detail?.message || (response.status >= 500 ? tr("Ошибка сервера. Повторите попытку позже.") : tr("Проверьте заполненные поля"))
     throw failure(message, detail?.code || 'REQUEST_FAILED', response.status, path)
   }
   return result
@@ -68,8 +69,8 @@ export async function api(path, method = 'GET', data, retry = true) {
 export async function login() {
   const init_data = window.Telegram?.WebApp?.initData || ''
   if (!init_data && !import.meta.env.DEV) {
-    if (!window.Telegram?.WebApp) throw failure('Telegram SDK недоступен: telegram-web-app.js не загрузился.', 'TELEGRAM_SDK_UNAVAILABLE')
-    throw failure('Telegram не передал initData. Запустите Mini App кнопкой вашего бота, а не как обычную ссылку.', 'TELEGRAM_INIT_DATA_MISSING')
+    if (!window.Telegram?.WebApp) throw failure(tr("Telegram SDK недоступен: telegram-web-app.js не загрузился."), 'TELEGRAM_SDK_UNAVAILABLE')
+    throw failure(tr("Telegram не передал initData. Запустите Mini App кнопкой вашего бота, а не как обычную ссылку."), 'TELEGRAM_INIT_DATA_MISSING')
   }
   const dev_id = new URLSearchParams(location.search).get('dev') || '1'
   // The untrusted Telegram ID is only a cache namespace. The server verifies identity.

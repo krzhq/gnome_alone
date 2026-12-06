@@ -1,3 +1,4 @@
+import { tr, localeTag } from './i18n.js'
 import { useState } from 'react'
 import { api } from './api.js'
 
@@ -44,18 +45,18 @@ export default function GiftSuggestions({ groupId, budget }) {
   }
 
   return <section className="card gift-suggestions">
-    <h2>Не знаешь, что подарить?</h2>
-    <p className="sub">ИИ предложит несколько идей по вишлисту и бюджету {budget.toLocaleString('ru-RU')} ₸.</p>
+    <h2>{tr("Не знаешь, что подарить?")}</h2>
+    <p className="sub">{tr("ИИ предложит несколько идей по вишлисту и бюджету") + " "}{budget.toLocaleString(localeTag())} ₸.</p>
     <form onSubmit={suggest}>
-      <input maxLength={500} aria-label="Интересы получателя" placeholder="Интересы, если знаешь (необязательно)" value={interests} onChange={e => setInterests(e.target.value)} />
-      <button className="btn iv" disabled={busy}>{busy ? 'Ищем идеи…' : ideas ? 'Предложить ещё' : 'Подобрать идеи с ИИ'}</button>
+      <input maxLength={500} aria-label={tr("Интересы получателя")} placeholder={tr("Интересы, если знаешь (необязательно)")} value={interests} onChange={e => setInterests(e.target.value)} />
+      <button className="btn iv" disabled={busy}>{busy ? tr("Ищем идеи…") : ideas ? tr("Предложить ещё") : tr("Подобрать идеи с ИИ")}</button>
     </form>
-    {error && <p className="flow-error" role="alert">{error}</p>}
+    {error && <p className="flow-error" role="alert">{tr(error)}</p>}
     {parsed && <div className="gift-suggestion-result" aria-live="polite">
       {parsed.intro && <p>{parsed.intro}</p>}
       {parsed.ideas.length > 0 && <ul>{parsed.ideas.map((idea, index) => <li key={index}>
         <strong>{idea.title}</strong>{idea.reason && <> — {idea.reason}</>}
-        <div className="gift-market-links"><span>Искать:</span>{markets.map(([name, url]) => <a key={name} href={url(idea.title)} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
+        <div className="gift-market-links"><span>{tr("Искать:")}</span>{markets.map(([name, url]) => <a key={name} href={url(idea.title)} target="_blank" rel="noreferrer">{name} ↗</a>)}</div>
       </li>)}</ul>}
     </div>}
   </section>

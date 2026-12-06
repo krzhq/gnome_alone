@@ -66,13 +66,13 @@ def test_api_and_webhook_share_startup_health_and_shutdown(monkeypatch):
         assert reply['reply_markup']['inline_keyboard'][0][0]['web_app']['url'] == 'https://mini.example'
         assert client.post(path, json={'update_id': 124}, headers=headers).json() == {'ok': True}
         assert client.get('/health').status_code == 200
-        expected = ['getMe', 'setChatMenuButton', 'setMyCommands', 'setMyCommands', 'setWebhook']
+        expected = ['getMe', 'setChatMenuButton'] + ['setMyCommands'] * 6 + ['setWebhook']
         assert [name for name, _ in calls] == expected
         group_commands = calls[3][1]
         assert group_commands['scope'] == {'type': 'all_group_chats'}
         assert 'bind' not in {item['command'] for item in group_commands['commands']}
         assert {'creategroup', 'advent', 'adventoff', 'help', 'unbind'} <= {item['command'] for item in group_commands['commands']}
-        webhook = calls[4][1]
+        webhook = calls[-1][1]
         assert webhook['url'] == 'https://api.onrender.com/api/telegram/webhook'
         assert webhook['secret_token'] == hashlib.sha256(os.environ['TELEGRAM_WEBHOOK_SECRET'].encode()).hexdigest()
         assert webhook['drop_pending_updates'] is False

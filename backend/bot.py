@@ -87,10 +87,19 @@ async def configure_webhook():
                 if not me.is_success or not me.json().get('ok') or not isinstance(identity, dict):
                     raise ValueError('Cannot load bot identity')
                 BOT_HANDLE = identity.get('username', BOT_HANDLE)
+                from backend.localization import translate_reply
+                basic_commands = [{'command': 'start', 'description': 'Открыть Mini App'}, {'command': 'help', 'description': 'Краткая помощь'}]
+                localized_commands = []
+                for language in ('en', 'kk'):
+                    localized_commands.extend([
+                        ('setMyCommands', {'language_code': language, 'commands': translate_reply(basic_commands, language)}),
+                        ('setMyCommands', {'language_code': language, 'scope': {'type': 'all_group_chats'}, 'commands': translate_reply(GROUP_COMMANDS, language)}),
+                    ])
                 for method, payload in [
                     ('setChatMenuButton', {'menu_button': {'type': 'web_app', 'text': 'Gnome Alone', 'web_app': {'url': app_url}}}),
                     ('setMyCommands', {'commands': [{'command': 'start', 'description': 'Открыть Mini App'}, {'command': 'help', 'description': 'Краткая помощь'}]}),
                     ('setMyCommands', {'scope': {'type': 'all_group_chats'}, 'commands': GROUP_COMMANDS}),
+                    *localized_commands,
                     ('setWebhook', {'url': webhook_url, 'secret_token': secret,
                                     'allowed_updates': UPDATE_TYPES, 'max_connections': 4,
                                     'drop_pending_updates': False}),
@@ -142,8 +151,8 @@ async def main():
                     continue
                 for update in data.get('result', []):
                     offset = update['update_id'] + 1
-                    from backend.main import telegram_command_reply
-                    reply = start_reply(update, app_url) or await telegram_command_reply(update)
+                    from backend.main import telegram_update_reply
+                    reply = await asyncio.to_thread(telegram_update_reply, update, app_url)
                     if reply:
                         reply.pop('method')
                         await client.post(base + 'sendMessage', json=reply)

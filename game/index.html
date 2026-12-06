@@ -170,16 +170,16 @@
   <!-- HUD -->
   <div id="hud" class="hidden">
     <div class="hud-row">
-      <div class="pill"><small>Подарки</small><b id="hudGifts">0</b></div>
-      <div class="pill"><b id="hudDist">0</b><small>м</small></div>
-      <div class="pill score"><small>Очки</small><b id="hudScore">0</b></div>
+      <div class="pill"><small><span data-i18n="Подарки">Подарки</span></small><b id="hudGifts">0</b></div>
+      <div class="pill"><b id="hudDist">0</b><small><span data-i18n="м">м</span></small></div>
+      <div class="pill score"><small><span data-i18n="Очки">Очки</span></small><b id="hudScore">0</b></div>
       <div class="spacer"></div>
-      <button id="btnPause" class="btn icon-btn" aria-label="Пауза">
+      <button id="btnPause" class="btn icon-btn" aria-label="Пауза" data-i18n-aria-label="Пауза">
         <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
       </button>
     </div>
-    <div id="shieldBar" class="shield"><i class="dot"></i><span>Морозный щит (1 удар)</span></div>
-    <div id="snowWarn" class="snow-warn">Налип снег! Проедь мимо фонаря</div>
+    <div id="shieldBar" class="shield"><i class="dot"></i><span><span data-i18n="Морозный щит (1 удар)">Морозный щит (1 удар)</span></span></div>
+    <div id="snowWarn" class="snow-warn"><span data-i18n="Налип снег! Проедь мимо фонаря">Налип снег! Проедь мимо фонаря</span></div>
   </div>
 
   <!-- Onboarding (3s on first run) -->
@@ -191,7 +191,7 @@
             <path d="M12 6l-6 6 6 6"/><path d="M32 6l6 6-6 6"/><circle cx="22" cy="12" r="3.5" fill="currentColor"/>
           </svg>
         </div>
-        <span>Свайп ← →</span>
+        <span><span data-i18n="Свайп ← →">Свайп ← →</span></span>
       </div>
       <div class="ob-pill">
         <div class="ob-ico ob-jump">
@@ -199,32 +199,32 @@
             <path d="M8 14l6-6 6 6"/><path d="M14 8v13"/>
           </svg>
         </div>
-        <span>Тап / вверх — прыжок</span>
+        <span><span data-i18n="Тап / вверх — прыжок">Тап / вверх — прыжок</span></span>
       </div>
     </div>
   </div>
 
-  <button id="btnSound" class="btn icon-btn" aria-label="Звук"></button>
+  <button id="btnSound" class="btn icon-btn" aria-label="Звук" data-i18n-aria-label="Звук"></button>
 
-  <button id="btnJump" class="btn" aria-label="Прыжок">
+  <button id="btnJump" class="btn" aria-label="Прыжок" data-i18n-aria-label="Прыжок">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>
-    прыжок
+    <span data-i18n="прыжок">прыжок</span>
   </button>
 
   <!-- Start -->
   <section id="menu" class="screen">
     <div class="card">
       <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="arcade-label">FACTORY ARCADE</div><h1 class="title">Щелкунчик</h1>
-      <div class="subtitle">Снежный экспресс</div>
-      <p class="story">Рождественская ночь! Помоги Щелкунчику домчать подарки для Тайного Санты и обхитри мышей Мышиного короля.</p>
-      <div class="best">Рекорд: <span id="menuBest">0</span></div>
-      <button id="btnStart" class="btn btn-main">Поехали!</button>
-      <button id="btnLeadersMenu" class="btn btn-sec">Таблица рекордов</button>
+      <div class="arcade-label"><span data-i18n="FACTORY ARCADE">FACTORY ARCADE</span></div><h1 class="title"><span data-i18n="Щелкунчик">Щелкунчик</span></h1>
+      <div class="subtitle"><span data-i18n="Снежный экспресс">Снежный экспресс</span></div>
+      <p class="story"><span data-i18n="Рождественская ночь! Помоги Щелкунчику домчать подарки для Тайного Санты и обхитри мышей Мышиного короля.">Рождественская ночь! Помоги Щелкунчику домчать подарки для Тайного Санты и обхитри мышей Мышиного короля.</span></p>
+      <div class="best"><span data-i18n="Рекорд:">Рекорд:</span> <span id="menuBest">0</span></div>
+      <button id="btnStart" class="btn btn-main"><span data-i18n="Поехали!">Поехали!</span></button>
+      <button id="btnLeadersMenu" class="btn btn-sec"><span data-i18n="Таблица рекордов">Таблица рекордов</span></button>
       <div class="hint">
-        <b>Свайп / удержание</b> слева-справа — поворот<br>
-        <b>Свайп вверх</b> или кнопка — прыжок<br>
-        На ПК: <b>← →</b> и <b>↑ / пробел</b>
+        <b><span data-i18n="Свайп / удержание">Свайп / удержание</span></b> <span data-i18n="слева-справа — поворот">слева-справа — поворот</span><br>
+        <b><span data-i18n="Свайп вверх">Свайп вверх</span></b> <span data-i18n="или кнопка — прыжок">или кнопка — прыжок</span><br>
+        <span data-i18n="На ПК:">На ПК:</span> <b>← →</b> <span data-i18n="и">и</span> <b><span data-i18n="↑ / пробел">↑ / пробел</span></b>
       </div>
     </div>
   </section>
@@ -233,10 +233,10 @@
   <section id="pause" class="screen hidden">
     <div class="card">
       <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="over-title">Пауза</div>
-      <div class="cause">Щелкунчик пьёт горячий какао</div>
-      <button id="btnResume" class="btn btn-main">Дальше!</button>
-      <button id="btnToMenu1" class="btn btn-link">В меню</button>
+      <div class="over-title"><span data-i18n="Пауза">Пауза</span></div>
+      <div class="cause"><span data-i18n="Щелкунчик пьёт горячий какао">Щелкунчик пьёт горячий какао</span></div>
+      <button id="btnResume" class="btn btn-main"><span data-i18n="Дальше!">Дальше!</span></button>
+      <button id="btnToMenu1" class="btn btn-link"><span data-i18n="В меню">В меню</span></button>
     </div>
   </section>
 
@@ -244,29 +244,29 @@
   <section id="over" class="screen hidden">
     <div class="card">
       <div class="garland"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="over-title">Ой-ой!</div>
-      <div id="overCause" class="cause">Мышиный король победил!</div>
-      <div id="newRecord" class="record">Новый рекорд!</div>
+      <div class="over-title"><span data-i18n="Ой-ой!">Ой-ой!</span></div>
+      <div id="overCause" class="cause"><span data-i18n="Мышиный король победил!">Мышиный король победил!</span></div>
+      <div id="newRecord" class="record"><span data-i18n="Новый рекорд!">Новый рекорд!</span></div>
       <div class="stats">
-        <div class="stat big"><span>Счёт</span><b id="overScore">0</b></div>
-        <div class="stat"><span>Подарки</span><b id="overGifts">0</b></div>
-        <div class="stat"><span>Дистанция</span><b id="overDist">0 м</b></div>
-        <div class="stat" style="grid-column:1/-1"><span>Лучший рекорд</span><b id="overBest">0</b></div>
+        <div class="stat big"><span><span data-i18n="Счёт">Счёт</span></span><b id="overScore">0</b></div>
+        <div class="stat"><span><span data-i18n="Подарки">Подарки</span></span><b id="overGifts">0</b></div>
+        <div class="stat"><span><span data-i18n="Дистанция">Дистанция</span></span><b id="overDist"><span data-i18n="0 м">0 м</span></b></div>
+        <div class="stat" style="grid-column:1/-1"><span><span data-i18n="Лучший рекорд">Лучший рекорд</span></span><b id="overBest">0</b></div>
       </div>
-      <button id="btnRestart" class="btn btn-main">Сыграть ещё</button>
-      <button id="btnLeadersOver" class="btn btn-sec">Таблица рекордов</button>
-      <button id="btnSend" class="btn btn-sec">Поделиться рекордом</button>
-      <button id="btnToMenu2" class="btn btn-link">В меню</button>
+      <button id="btnRestart" class="btn btn-main"><span data-i18n="Сыграть ещё">Сыграть ещё</span></button>
+      <button id="btnLeadersOver" class="btn btn-sec"><span data-i18n="Таблица рекордов">Таблица рекордов</span></button>
+      <button id="btnSend" class="btn btn-sec"><span data-i18n="Поделиться рекордом">Поделиться рекордом</span></button>
+      <button id="btnToMenu2" class="btn btn-link"><span data-i18n="В меню">В меню</span></button>
     </div>
   </section>
 
-  <section id="leaders" class="screen hidden" aria-label="Таблица рекордов">
+  <section id="leaders" class="screen hidden" aria-label="Таблица рекордов" data-i18n-aria-label="Таблица рекордов">
     <div class="card leader-card">
-      <div class="over-title">Рекорды</div>
-      <div class="leader-tabs"><button id="leaderGroupTab" class="on" type="button">Моя группа</button><button id="leaderGlobalTab" type="button">Все игроки</button></div>
-      <p id="leaderNote" class="leader-note" aria-live="polite">Загружаем рекорды…</p>
+      <div class="over-title"><span data-i18n="Рекорды">Рекорды</span></div>
+      <div class="leader-tabs"><button id="leaderGroupTab" class="on" type="button"><span data-i18n="Моя группа">Моя группа</span></button><button id="leaderGlobalTab" type="button"><span data-i18n="Все игроки">Все игроки</span></button></div>
+      <p id="leaderNote" class="leader-note" aria-live="polite"><span data-i18n="Загружаем рекорды…">Загружаем рекорды…</span></p>
       <ol id="leaderRows" class="leader-list"></ol>
-      <button id="btnLeaderClose" class="btn btn-link" type="button">Назад</button>
+      <button id="btnLeaderClose" class="btn btn-link" type="button"><span data-i18n="Назад">Назад</span></button>
     </div>
   </section>
 

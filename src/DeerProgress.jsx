@@ -1,14 +1,26 @@
+import { tr } from './i18n.js'
 import { useEffect, useRef, useState } from 'react'
 import { Px } from './Px.jsx'
 import { MOOSE, FAC2 } from './sprites.js'
+import { deerRoute } from './deer-route.js'
+import './deer-progress.css'
 
 const words = ['GNOME', 'GIFT', 'XMAS', 'HOHO', 'HAPPY NEW YEAR', 'ON MY WAY', 'SANTA CLAUS', 'DEDMOROZ', 'DEER', 'JINGLE BELLS', 'LET IT SNOW', 'MAGIC DELIVERY']
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
-export default function DeerProgress({ n, t }) {
+export default function DeerProgress({ group }) {
   const root = useRef(null), deer = useRef(null), timer = useRef(null), last = useRef(-1), nextId = useRef(0)
   const [particles, setParticles] = useState([])
+  const [now, setNow] = useState(Date.now)
   useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    const update = () => { if (!document.hidden) setNow(Date.now()) }
+    update()
+    if (!group.drawn || group.revealed) return
+    const interval = setInterval(update, 1000)
+    document.addEventListener('visibilitychange', update)
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', update) }
+  }, [group.id, group.drawn, group.revealed, group.drawn_at, group.draw_at, group.gift_at])
   function explode() {
     const area = root.current.getBoundingClientRect(), origin = deer.current.querySelector('svg').getBoundingClientRect()
     // The deer occupies the right side of the combined sleigh/deer sprite.
@@ -29,10 +41,10 @@ export default function DeerProgress({ n, t }) {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setParticles([]), 780)
   }
-  const progress = t ? Math.round(n / t * 100) : 0
-  return <div className="fly deer-progress" ref={root}>
+  const { progress, arrived } = deerRoute(group, now)
+  return <div className={'fly deer-progress' + (arrived ? ' arrived' : '')} ref={root} style={{ '--route-progress': progress / 100 }} role="group" aria-label={arrived ? tr("Олень прибыл на фабрику") : tr("Путь оленя к фабрике")}>
     <div className="trk"><div className="path" /><div className="pdone" style={{ width: progress + '%' }} /><div className="rider" style={{ '--p': progress }}>
-      <button ref={deer} className="spin" aria-label="Олень: праздничный взрыв" onClick={explode}><Px m={MOOSE} s={3} /></button>
+      <button ref={deer} className="spin" aria-label={tr("Олень: праздничный взрыв")} onClick={explode}><Px m={MOOSE} s={3} /></button>
     </div></div>
     <div className="fac"><Px m={FAC2} s={4} pal={{ W: '#f3eedc', D: '#8aa597' }} /><b /><b /><b /></div>
     <div className="deer-words" aria-hidden="true">{particles.map(p => <span className="deer-word" key={p.id} style={{ left: p.x, top: p.y, '--dx': p.dx + 'px', '--dy': p.dy + 'px', '--word-size': p.size + 'px', animationDelay: p.delay + 'ms' }}><span>{p.text}</span></span>)}</div>

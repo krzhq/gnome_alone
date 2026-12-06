@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import DeerProgress from './DeerProgress.jsx'
 import BottomNav from './BottomNav.jsx'
 import Exchange from './Exchange.jsx'
@@ -6,7 +7,7 @@ import { Px, PixText } from './Px.jsx'
 import { glassify, initGlass } from './glass.js'
 import { ELF, DEER, GNOME, TREE, GIFT, MOOSE, FAC2, IC, TABS, SF } from './sprites.js'
 
-const people = [['Ты', 'А', 1], ['Данияр', 'Д', 1], ['Айгерим', 'Ай', 1], ['Тимур', 'Т', 0], ['Мадина', 'М', 1], ['Ерлан', 'Е', 1]]
+const people = [[tr("Ты"), 'А', 1], ['Данияр', tr("Д"), 1], ['Айгерим', tr("Ай"), 1], ['Тимур', tr("Т"), 0], ['Мадина', tr("М"), 1], ['Ерлан', tr("Е"), 1]]
 
 const b5 = { fontWeight: 500, color: '#fff' }
 
@@ -103,7 +104,7 @@ function Storm() {
   )
 }
 
-export default function App() {
+export default function App({ language }) {
   const [tab, setTab] = useState(0)
   const [gameOpen, setGameOpen] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(() => { try { return localStorage.getItem('gnome-reduce-motion') === 'true' } catch { return false } })
@@ -131,7 +132,7 @@ export default function App() {
   }, [gameOpen])
   useLayoutEffect(() => {
     glassify()
-  }, [tick])
+  }, [tick, language])
   useEffect(() => {
     try {
       if (window.Telegram && window.Telegram.WebApp) {
@@ -197,7 +198,7 @@ export default function App() {
         {!gameOpen && <Snow />}
         {!gameOpen && <Garland />}
         <main className={'view' + (go ? ' go' : '') + (gameOpen ? ' game-view' : '')} id="v" ref={vRef} style={{ '--dx': dx }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameOpen={() => setGameOpen(true)} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={(n, t) => <DeerProgress n={n} t={t} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
+          <Exchange onHome={() => goTab(0)} tab={tab} gameOpen={gameOpen} onGameOpen={() => setGameOpen(true)} onGameClose={() => setGameOpen(false)} hero={hero} art={<Px m={tab === 0 ? GNOME : tab === 1 ? TREE : tab === 3 ? DEER : ELF} s={6} />} toast={toast} sleigh={group => <DeerProgress key={group.id} group={group} />} reduceMotion={reduceMotion} onReduceMotionChange={value => { setReduceMotion(value); try { localStorage.setItem('gnome-reduce-motion', String(value)) } catch {} }} />
         </main>
         {!gameOpen && <BottomNav tab={tab} onChange={goTab} />}
         {!gameOpen && <Garland bottom />}

@@ -28,6 +28,7 @@ globalThis.fetch = async (url, options) => {
   return { ok: true, status: 200, json: async () => result }
 }
 const source = (await readFile(new URL('../src/api.js', import.meta.url), 'utf8'))
+  .replace("'./i18n.js'", JSON.stringify(new URL('../src/i18n.js', import.meta.url).href))
   .replaceAll('import.meta.env', '({ DEV: true, VITE_API_BASE_URL: "https://render.example/api/" })')
 const { login, api, clearLogin } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 await login()

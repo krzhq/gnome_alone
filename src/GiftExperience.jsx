@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { useEffect, useRef, useState } from 'react'
 import { FlowSurface } from './CorporateMode.jsx'
 import { Px } from './Px.jsx'
@@ -11,17 +12,17 @@ export function GiftStoryScene({ story, phase }) {
   const [broken, setBroken] = useState(false)
   const prepared = Boolean(story.title || story.image)
   return <>
-    <div className="gift-story-dots" aria-label={`Глава ${phase + 1} из 3`}>{[0, 1, 2].map(i => <i key={i} className={i <= phase ? 'read' : ''} />)}</div>
-    {phase === 0 ? <><span className="flow-eyebrow">01 / THE ELF FACTORY</span><h1>На фабрике<br />зажёгся свет</h1><div className="gift-factory-scene"><Px m={FAC2} s={10} /><i className="factory-star star-a" /><i className="factory-star star-b" /><i className="factory-star star-c" /></div><p className="flow-caption">Эльфы уже собирались пить какао, когда Санта заметил особенную посылку. На бирке было ваше имя.</p></>
-      : phase === 1 ? <><span className="flow-eyebrow">02 / SPECIAL DELIVERY</span><h1>Кто-то очень<br />ждал этого момента</h1><div className="gift-snow-route"><Px m={TREE} s={5} /><div className="gift-route-santa"><Px m={SANTA} s={9} /></div><Px m={TREE} s={4} /></div><p className="flow-caption">Санта стряхнул снежинки с шапки. «Кажется, здесь спрятан чей-то маленький секрет… Пора узнать, кто приготовил вам сюрприз!»</p></>
-        : <><span className="flow-eyebrow">03 / YOUR SECRET SANTA</span><p className="gift-from-label">Вам дарит</p><h1 className="gift-giver-name">{story.giver_name || 'Ваш Тайный Санта'}</h1>
-          <div className={'gift-final-handover' + (prepared ? ' with-present' : '')}><Character value={story.character} size={170} giving={prepared} />{prepared && <div className="gift-final-present card">{story.image && !broken && <img src={story.image} alt={story.title || 'Ваш подарок'} onError={() => setBroken(true)} />}{story.title && <strong>{story.title}</strong>}{!story.title && (!story.image || broken) && <strong>Для вас — с теплом</strong>}</div>}</div>
-          <p className="flow-caption">{prepared ? 'Вот чей секрет хранила фабрика. Этот подарок — для вас!' : 'Главный секрет раскрыт. Именно этот человек приготовил вам новогодний сюрприз.'}</p>
-          <p className="gift-screenshot-note">Можно сделать скриншот на память.<br />Закройте историю крестиком, когда захотите.</p></>}
+    <div className="gift-story-dots" aria-label={tr("Глава {0} из 3", [phase + 1])}>{[0, 1, 2].map(i => <i key={i} className={i <= phase ? 'read' : ''} />)}</div>
+    {phase === 0 ? <><span className="flow-eyebrow">{tr("01 / THE ELF FACTORY")}</span><h1>{tr("На фабрике")}<br />{tr("зажёгся свет")}</h1><div className="gift-factory-scene"><Px m={FAC2} s={10} /><i className="factory-star star-a" /><i className="factory-star star-b" /><i className="factory-star star-c" /></div><p className="flow-caption">{tr("Эльфы уже собирались пить какао, когда Санта заметил особенную посылку. На бирке было ваше имя.")}</p></>
+      : phase === 1 ? <><span className="flow-eyebrow">{tr("02 / SPECIAL DELIVERY")}</span><h1>{tr("Кто-то очень")}<br />{tr("ждал этого момента")}</h1><div className="gift-snow-route"><Px m={TREE} s={5} /><div className="gift-route-santa"><Px m={SANTA} s={9} /></div><Px m={TREE} s={4} /></div><p className="flow-caption">{tr("Санта стряхнул снежинки с шапки. «Кажется, здесь спрятан чей-то маленький секрет… Пора узнать, кто приготовил вам сюрприз!»")}</p></>
+        : <><span className="flow-eyebrow">{tr("03 / YOUR SECRET SANTA")}</span><p className="gift-from-label">{tr("Вам дарит")}</p><h1 className="gift-giver-name">{story.giver_name || tr("Ваш Тайный Санта")}</h1>
+          <div className={'gift-final-handover' + (prepared ? ' with-present' : '')}><Character value={story.character} size={170} giving={prepared} />{prepared && <div className="gift-final-present card">{story.image && !broken && <img src={story.image} alt={story.title || tr("Ваш подарок")} onError={() => setBroken(true)} />}{story.title && <strong>{story.title}</strong>}{!story.title && (!story.image || broken) && <strong>{tr("Для вас — с теплом")}</strong>}</div>}</div>
+          <p className="flow-caption">{prepared ? tr("Вот чей секрет хранила фабрика. Этот подарок — для вас!") : tr("Главный секрет раскрыт. Именно этот человек приготовил вам новогодний сюрприз.")}</p>
+          <p className="gift-screenshot-note">{tr("Можно сделать скриншот на память.")}<br />{tr("Закройте историю крестиком, когда захотите.")}</p></>}
   </>
 }
 
-const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? 'Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.' : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
+const friendly = e => ['API_NETWORK_ERROR', 'API_RESPONSE_INVALID'].includes(e.code) ? tr("Иногда даже на фабрике бывают ошибки. Попробуйте ещё раз.") : e.message.replace(/\s*\(HTTP \d+,[^)]*\)$/, '')
 
 export default function GiftExperience({ group, onOpened }) {
   const [story, setStory] = useState(null), [phase, setPhase] = useState(0), [error, setError] = useState('')
@@ -35,7 +36,7 @@ export default function GiftExperience({ group, onOpened }) {
     try {
       const d = await api(`/groups/${group.id}/delivery/incoming`)
       if (!active.current) return
-      if (!d) throw new Error('История ещё готовится. Попробуйте открыть её чуть позже.')
+      if (!d) throw new Error(tr("История ещё готовится. Попробуйте открыть её чуть позже."))
       shown.current.add(`${group.id}:${group.round}`)
       setStory(d); setReceipt(Boolean(d.opened)); setPhase(0)
     } catch (e) { if (active.current) setError(friendly(e)) }
@@ -54,13 +55,13 @@ export default function GiftExperience({ group, onOpened }) {
     } catch (e) { if (active.current) { setError(friendly(e)); if (e.status === 409 || e.status === 404 || e.status === 403) setStory(null) } }
     finally { if (active.current) setSaving(false) }
   }
-  return <>{group.gift_available && <button className="btn iv" disabled={loading} onClick={show}>{loading ? 'Открываем историю…' : group.gift_opened ? 'Посмотреть историю подарка' : 'Вам подарок — открыть историю'}</button>}
-    {error && !story && <p role="alert" className="flow-error">{error}</p>}
-    {story && <FlowSurface label="История вашего подарка" onClose={() => setStory(null)}><div className="gift-ceremony"><div className={'flow-stage gift-story-stage gift-chapter-' + phase} key={phase}>
+  return <>{group.gift_available && <button className="btn iv" disabled={loading} onClick={show}>{loading ? tr("Открываем историю…") : group.gift_opened ? tr("Посмотреть историю подарка") : tr("Вам подарок — открыть историю")}</button>}
+    {error && !story && <p role="alert" className="flow-error">{tr(error)}</p>}
+    {story && <FlowSurface label={tr("История вашего подарка")} onClose={() => setStory(null)}><div className="gift-ceremony"><div className={'flow-stage gift-story-stage gift-chapter-' + phase} key={phase}>
       <GiftStoryScene story={story} phase={phase} />
-      {phase < 2 && <button className="btn iv" onClick={() => { const next = phase + 1; setPhase(next); if (next === 2 && !receipt) received() }}>{phase === 0 ? 'Что нашли эльфы? →' : 'Кто мой Санта? →'}</button>}
-      {phase === 2 && saving && <p className="gift-receipt-status" role="status">Сохраняем получение…</p>}
-      {phase === 2 && error && <><p role="alert" className="flow-error">{error}</p>{!receipt && <button className="btn ol" disabled={saving} onClick={received}>Повторить сохранение получения</button>}</>}
+      {phase < 2 && <button className="btn iv" onClick={() => { const next = phase + 1; setPhase(next); if (next === 2 && !receipt) received() }}>{phase === 0 ? tr("Что нашли эльфы? →") : tr("Кто мой Санта? →")}</button>}
+      {phase === 2 && saving && <p className="gift-receipt-status" role="status">{tr("Сохраняем получение…")}</p>}
+      {phase === 2 && error && <><p role="alert" className="flow-error">{tr(error)}</p>{!receipt && <button className="btn ol" disabled={saving} onClick={received}>{tr("Повторить сохранение получения")}</button>}</>}
     </div></div></FlowSurface>}
   </>
 }

@@ -8,6 +8,7 @@ globalThis.location = { search: '' }
 globalThis.window = {}
 const base = '[https://render.example/api](https://render.example/api)'
 const source = (await readFile(new URL('../src/api.js', import.meta.url), 'utf8'))
+  .replace("'./i18n.js'", JSON.stringify(new URL('../src/i18n.js', import.meta.url).href))
   .replaceAll('import.meta.env', `({ DEV: false, VITE_API_BASE_URL: ${JSON.stringify(base)} })`)
 const { login, api, clearLogin, authCaption, normalizeApiBase, FACTORY_ERROR } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 assert.equal(normalizeApiBase(base), 'https://render.example/api')

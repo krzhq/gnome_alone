@@ -399,7 +399,8 @@ async def advent_tick(now=None):
             username = profile.username if profile else ''
             label = '@' + username if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{4,31}', username) else user.name
             mention = f'<a href="tg://user?id={job.telegram_id}">{html.escape(label)}</a>'
-            text = f'🎄 {mention}, {html.escape(PHRASES[job.phrase])}'
+            from backend.localization import translate, language_of
+            text = f'🎄 {mention}, {html.escape(translate(PHRASES[job.phrase], language_of(user)))}'
             job_id = job.id
             job.status, job.lease_until, job.attempts = 'sending', int(now.timestamp()) + 120, job.attempts + 1
             people = s.scalar(select(func.count()).select_from(m.TelegramChatMember).where(m.TelegramChatMember.chat_id == chat_id, m.TelegramChatMember.active == 1)) or 1
